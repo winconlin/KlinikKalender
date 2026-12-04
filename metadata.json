@@ -1,0 +1,6 @@
+{
+  "name": "KlinikPlan",
+  "description": "Lokale Dienstplan- und Stationsplan-Verwaltung für Krankenhausärzte mit automatischer PDF-, Bild-, Word- und Excel-Erkennung, Änderungsverfolgung sowie ICS/iCal-Export für Smartphone, Outlook und Google Calendar.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
