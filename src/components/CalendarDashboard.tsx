@@ -476,6 +476,11 @@ export function CalendarDashboard({
                                 ? 'Ganztägig'
                                 : `${ev.startTime}–${ev.endTime}`}
                             </p>
+                            {ev.subArea && (
+                              <p className="text-[10px] text-slate-500 truncate mt-0.5">
+                                {ev.subArea.replace(/\s*·\s*KW\s*\d+/i, '')}
+                              </p>
+                            )}
                           </button>
                         );
                       })}

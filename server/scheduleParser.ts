@@ -104,7 +104,7 @@ Regeln für die 3 bekannten Plan-Typen:
 1. "intensiv" (Dienstplan Internistische Intensivstation):
    - Spalten sind die Tage 01 bis 28/30/31 des Monats.
    - Zeilen enthalten 3 Bereiche: "Oberärzte", "Assistenten" und unten "Intensiv-Visite" (mit rotem "H").
-   - Extrahiere jede nicht-leere Zelle mit einem Dienstkürzel (z. B. Fost, Fwest, Fs, Sost, Swest, Nost, Nwest, OT, OTS, Otc, V, H, NA, ADM, FB, CPR, U, WF, EZ).
+   - Extrahiere jede nicht-leere Zelle mit einem Dienstkürzel (z. B. Fost, Fwest, Fs, Sost, Swest, Nost, Nwest, OT, OTS, Otc, V, H, NA, ADM, FB, ZA, CPR, U, WF, EZ, B, K).
    - Ignoriere leere Zellen, Striche ("-") und schwarz ausgefüllte Blöcke.
    - Achte extrem genau auf die Spaltenzuordnung (Datum 01..31) und Zeilenzuordnung (Arztname).
 
@@ -112,17 +112,17 @@ Regeln für die 3 bekannten Plan-Typen:
    - Zeilen sind Tage 01 bis 30/31.
    - Spalten sind "Hausdienst", "Hintergrund" und "Visite".
    - Erstelle für jede belegte Spalte einen Eintrag mit code="Hausdienst", code="Hintergrund" bzw. code="Visite".
-   - Falls das Jahr nicht im Dokument steht, leite es aus dem Dateinamen (z. B. "_06-26" -> 2026) oder den Wochentagen (z. B. 01.07. Mi. -> 2026) ab.
+   - Prüfe IMMER das Jahr anhand der Wochentage (z. B. "01. Di." im Dezember -> 2026, auch wenn in der Überschrift versehentlich ein Tippfehler beim Jahr steht).
 
 3. "kardiologie_station" (Stationsbesetzung MED I):
-   - Spalten sind Kalenderwochen (z. B. KW 27 "06.07.26" oder KW 37 "07.09. – 11.09.").
-   - Expandiere jede Wochenzuordnung auf die 5 Werktage Montag bis Freitag (YYYY-MM-DD). Falls bei einem Namen spezifische Tage in Klammern stehen (z. B. "Beispiel (22.-24.)"), erzeuge nur Einträge für genau diese Tage.
-   - Nutze als code den Bereichsnamen ("Station 7-1", "Station 5-1", "CPU", "HKL", "Tagesklinik/UKG", "Echokardiographie", "EPU", "Oberärzte", "Dienstärzte", "Urlaub/ZA") und trage Zimmernummern / KW in subArea ein.
+   - Spalten sind Kalenderwochen (z. B. KW 1 "04.01. – 08.01." -> Montag 04.01. ist 2027).
+   - Expandiere jede Wochenzuordnung auf die 5 Werktage Montag bis Freitag (YYYY-MM-DD). Falls bei einem Namen spezifische Tage oder Wochentage in Klammern stehen (z. B. "Beispiel (07.12.)", "(25./26.)", "(bis 06.01.)", "(ab 06.01.)", "(Mi.)"), erzeuge nur Einträge für genau diese Tage.
+   - Nutze als code den Bereichsnamen ("Station 7-1", "Station 5-1", "CPU", "HKL", "Tagesklinik/UKG", "Echokardiographie", "EPU", "Oberärzte", "Dienstärzte", "Urlaub/ZA") und trage Zimmernummern ("Zimmer 1-4", "Zimmer 5-8", "Zimmer 13-18", "Zimmer 8-10", "Zimmer 11-14") sowie KW in subArea ein.
 
 Wichtige Qualitätsregeln:
 - Gib Daten IMMER im Format YYYY-MM-DD aus.
 - Erfinde niemals Einträge. Wenn ein Monat nur teilweise befüllt ist (z. B. 01.–06. im Januar 2026), gib nur die tatsächlich befüllten Tage zurück.
-- Bei mehreren Namen in einer Zelle (z. B. "Mustermann/Bergmann" oder "Vogel (Krämer)") gib den Zellinhalt vollständig in doctorRaw zurück.`;
+- Bei mehreren Namen in einer Zelle (z. B. "Mustermann/Bergmann" oder "Vogel (Krämer)") gib den Zellinhalt vollständig in doctorRaw zurück. Hinweise wie "(Notarzt)", "(ZNA)", "(Mi.)" oder Datumsangaben sind KEINE Arztnamen.`;
 
 function detectSourceFormat(
   fileName: string,

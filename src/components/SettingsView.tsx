@@ -9,9 +9,11 @@ import {
 } from 'lucide-react';
 import {
   AppSettings,
+  DayOverrideKey,
   DepartmentType,
   ShiftCategory,
   ShiftRule,
+  WeekendTimeOverride,
 } from '../types/schedule';
 import {
   DEFAULT_SETTINGS,
@@ -70,23 +72,46 @@ export function SettingsView({
     setSaveFeedback(null);
   };
 
-  const updateWeekendOverride = (
+  const updateDayOverride = (
     id: string,
-    patch: Partial<NonNullable<ShiftRule['weekendOverride']>>
+    day: DayOverrideKey,
+    patch: Partial<WeekendTimeOverride>
   ) => {
     setDraft((prev) => ({
       ...prev,
       shiftRules: prev.shiftRules.map((r) => {
         if (r.id !== id) return r;
-        const current = r.weekendOverride ?? {
-          enabled: false,
-          startTime: '08:00',
-          endTime: '08:30',
-          spansMidnight: true,
+        const defaultsByDay: Record<DayOverrideKey, WeekendTimeOverride> = {
+          fri: {
+            enabled: false,
+            startTime: r.startTime,
+            endTime: '09:00',
+            spansMidnight: r.spansMidnight,
+          },
+          sat: {
+            enabled: false,
+            startTime: '09:00',
+            endTime: '08:30',
+            spansMidnight: true,
+          },
+          sun: {
+            enabled: false,
+            startTime: '08:30',
+            endTime: '08:00',
+            spansMidnight: true,
+          },
         };
+        const current =
+          r.dayOverrides?.[day] ??
+          (day !== 'fri' && r.weekendOverride
+            ? { ...r.weekendOverride }
+            : defaultsByDay[day]);
         return {
           ...r,
-          weekendOverride: { ...current, ...patch },
+          dayOverrides: {
+            ...(r.dayOverrides ?? {}),
+            [day]: { ...current, ...patch },
+          },
         };
       }),
     }));
@@ -371,14 +396,23 @@ export function SettingsView({
               rule.spansMidnight,
               rule.allDay
             );
-            const weDuration = rule.weekendOverride?.enabled
-              ? calculateShiftDurationHours(
-                  rule.weekendOverride.startTime,
-                  rule.weekendOverride.endTime,
-                  rule.weekendOverride.spansMidnight,
-                  false
-                )
-              : null;
+            const dayConfigs: Array<{
+              key: DayOverrideKey;
+              label: string;
+              cfg?: WeekendTimeOverride;
+            }> = [
+              { key: 'fri', label: 'Fr', cfg: rule.dayOverrides?.fri },
+              {
+                key: 'sat',
+                label: 'Sa',
+                cfg: rule.dayOverrides?.sat ?? rule.weekendOverride,
+              },
+              {
+                key: 'sun',
+                label: 'So',
+                cfg: rule.dayOverrides?.sun ?? rule.weekendOverride,
+              },
+            ];
 
             return (
               <div
@@ -536,59 +570,87 @@ export function SettingsView({
                       <span>Min.</span>
                     </div>
 
-                    <label className="inline-flex items-center gap-1.5 text-slate-700">
-                      <input
-                        type="checkbox"
-                        checked={Boolean(rule.weekendOverride?.enabled)}
-                        onChange={(e) =>
-                          updateWeekendOverride(rule.id, {
-                            enabled: e.target.checked,
-                          })
-                        }
-                        className="rounded border-slate-300 text-teal-700"
-                      />
-                      Sa/So abweichende Zeiten
-                    </label>
-
-                    {rule.weekendOverride?.enabled && (
-                      <div className="flex flex-wrap items-center gap-2 bg-slate-50 px-2.5 py-1 rounded-md border border-slate-200">
-                        <span className="font-medium text-slate-700">Sa/So:</span>
-                        <input
-                          type="time"
-                          aria-label={`Wochenend-Startzeit ${rule.code}`}
-                          value={rule.weekendOverride.startTime}
-                          onChange={(e) =>
-                            updateWeekendOverride(rule.id, {
-                              startTime: e.target.value,
-                            })
-                          }
-                          className="px-1.5 py-0.5 font-mono text-xs bg-white border border-slate-200 rounded"
-                        />
-                        <span>–</span>
-                        <input
-                          type="time"
-                          aria-label={`Wochenend-Endzeit ${rule.code}`}
-                          value={rule.weekendOverride.endTime}
-                          onChange={(e) =>
-                            updateWeekendOverride(rule.id, {
-                              endTime: e.target.value,
-                            })
-                          }
-                          className="px-1.5 py-0.5 font-mono text-xs bg-white border border-slate-200 rounded"
-                        />
-                        <label className="inline-flex items-center gap-1 text-indigo-800">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <span className="text-slate-500">Abweichende Tage:</span>
+                      {dayConfigs.map(({ key, label, cfg }) => (
+                        <label
+                          key={key}
+                          className="inline-flex items-center gap-1 text-slate-700"
+                        >
                           <input
                             type="checkbox"
-                            checked={rule.weekendOverride.spansMidnight}
+                            checked={Boolean(cfg?.enabled)}
                             onChange={(e) =>
-                              updateWeekendOverride(rule.id, {
-                                spansMidnight: e.target.checked,
+                              updateDayOverride(rule.id, key, {
+                                enabled: e.target.checked,
                               })
                             }
-                            className="rounded border-slate-300 text-indigo-700"
+                            className="rounded border-slate-300 text-teal-700"
                           />
-                          +1 Tag ({weDuration} h)
+                          {label}
                         </label>
+                      ))}
+                    </div>
+
+                    {dayConfigs.some((d) => d.cfg?.enabled) && (
+                      <div className="w-full flex flex-wrap gap-2 pt-1">
+                        {dayConfigs
+                          .filter((d) => d.cfg?.enabled)
+                          .map(({ key, label, cfg }) => {
+                            const activeCfg = cfg!;
+                            const ovDur = calculateShiftDurationHours(
+                              activeCfg.startTime,
+                              activeCfg.endTime,
+                              activeCfg.spansMidnight,
+                              false
+                            );
+                            return (
+                              <div
+                                key={key}
+                                className="flex flex-wrap items-center gap-2 bg-slate-50 px-2.5 py-1 rounded-md border border-slate-200"
+                              >
+                                <span className="font-semibold text-slate-800 w-5">
+                                  {label}:
+                                </span>
+                                <input
+                                  type="time"
+                                  aria-label={`${label}-Startzeit ${rule.code}`}
+                                  value={activeCfg.startTime}
+                                  onChange={(e) =>
+                                    updateDayOverride(rule.id, key, {
+                                      startTime: e.target.value,
+                                    })
+                                  }
+                                  className="px-1.5 py-0.5 font-mono text-xs bg-white border border-slate-200 rounded"
+                                />
+                                <span>–</span>
+                                <input
+                                  type="time"
+                                  aria-label={`${label}-Endzeit ${rule.code}`}
+                                  value={activeCfg.endTime}
+                                  onChange={(e) =>
+                                    updateDayOverride(rule.id, key, {
+                                      endTime: e.target.value,
+                                    })
+                                  }
+                                  className="px-1.5 py-0.5 font-mono text-xs bg-white border border-slate-200 rounded"
+                                />
+                                <label className="inline-flex items-center gap-1 text-indigo-800 whitespace-nowrap">
+                                  <input
+                                    type="checkbox"
+                                    checked={activeCfg.spansMidnight}
+                                    onChange={(e) =>
+                                      updateDayOverride(rule.id, key, {
+                                        spansMidnight: e.target.checked,
+                                      })
+                                    }
+                                    className="rounded border-slate-300 text-indigo-700"
+                                  />
+                                  +1T ({ovDur} h)
+                                </label>
+                              </div>
+                            );
+                          })}
                       </div>
                     )}
                   </div>

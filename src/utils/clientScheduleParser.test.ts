@@ -138,3 +138,96 @@ test('clientScheduleParser accurately parses MED I Stationsbesetzung weekly colu
   // KW 40 (28.09.-02.10.) = 5 weekday entries
   assert.equal(mustermannEcho.length, 5);
 });
+
+test('clientScheduleParser corrects PDF header year typo using weekday alignment and ignores Notarzt note as doctor', () => {
+  const items: PositionedTextItem[] = [
+    // Typo in header: says "Dezember 2027", but 01. Di. is December 2026!
+    { str: 'DIENSTPLAN MED I', x: 180, y: 760, width: 120 },
+    { str: 'Dezember 2027', x: 200, y: 740, width: 90 },
+    { str: 'Hausdienst', x: 160, y: 720, width: 60 },
+    { str: 'Hintergrund', x: 290, y: 720, width: 65 },
+    { str: 'Visite', x: 420, y: 720, width: 40 },
+    { str: '01.', x: 40, y: 690, width: 18 },
+    { str: 'Di.', x: 75, y: 690, width: 16 },
+    { str: 'Mustermann', x: 160, y: 690, width: 65 },
+    { str: 'Bergmann', x: 290, y: 690, width: 60 },
+    { str: 'Beispiel (Notarzt)', x: 420, y: 690, width: 95 },
+  ];
+
+  const preview = parsePositionedPdfItems(items, 'Dienstplan 12-26.pdf');
+  assert.equal(preview.year, 2026);
+  assert.equal(preview.month, 12);
+  assert.equal(preview.doctors.includes('Notarzt'), false);
+  const visite = preview.entries.find((e) => e.code === 'Visite');
+  assert.equal(visite?.doctorNormalized, 'Beispiel');
+  assert.equal(visite?.subArea, 'Notarzt');
+});
+
+test('clientScheduleParser infers year via KW Monday dates, maps Zimmer rows, and filters partial-week notes', () => {
+  const items: PositionedTextItem[] = [
+    // No year in header! 04.01. is Monday in 2027.
+    { str: 'Stationsbesetzung MED I', x: 40, y: 780, width: 160 },
+    { str: 'Januar', x: 250, y: 780, width: 50 },
+    { str: 'Kalenderwoche', x: 40, y: 740, width: 80 },
+    { str: '1', x: 220, y: 740, width: 10 },
+    { str: '2', x: 340, y: 740, width: 10 },
+    { str: '3', x: 460, y: 740, width: 10 },
+    { str: '4', x: 580, y: 740, width: 10 },
+    { str: '04.01. - 08.01.', x: 200, y: 722, width: 70 },
+    { str: '11.01. - 15.01.', x: 320, y: 722, width: 70 },
+    { str: '18.01. - 22.01.', x: 440, y: 722, width: 70 },
+    { str: '25.01. - 29.01.', x: 560, y: 722, width: 70 },
+    // Station 7-1 with Zimmer rows
+    { str: 'Station 7-1', x: 40, y: 670, width: 60 },
+    { str: 'Zimmer 1-4', x: 110, y: 690, width: 55 },
+    { str: 'Mustermann', x: 210, y: 690, width: 65 },
+    { str: 'Zimmer 5-8', x: 110, y: 670, width: 55 },
+    { str: 'Bergmann', x: 210, y: 670, width: 60 },
+    { str: 'Zimmer 13-18', x: 110, y: 650, width: 65 },
+    { str: 'Vogel (Mi.)', x: 210, y: 650, width: 60 },
+    // Urlaub/ZA with exact date, slash days, and ZNA
+    { str: 'Urlaub/ZA', x: 40, y: 580, width: 55 },
+    { str: 'Beispiel (13.01.)', x: 330, y: 580, width: 85 },
+    { str: 'Richter (ZNA)', x: 330, y: 560, width: 70 },
+    { str: 'Bauer (25./26.)', x: 570, y: 580, width: 80 },
+  ];
+
+  // Test even with space-separated filename or no date in filename
+  const preview = parsePositionedPdfItems(items, 'Stationsplan 01-27.pdf');
+  assert.equal(preview.department, 'kardiologie_station');
+  assert.equal(preview.year, 2027);
+  assert.equal(preview.month, 1);
+
+  // No bogus doctor names
+  for (const bogus of ['13.01.', '25./26.', 'Mi.', 'ZNA']) {
+    assert.equal(preview.doctors.includes(bogus), false, `Unexpected bogus doctor: ${bogus}`);
+  }
+
+  // Mustermann gets Zimmer 1-4 for Mon..Fri of KW 1
+  const mustermann = preview.entries.filter((e) => e.doctorNormalized === 'Mustermann');
+  assert.equal(mustermann.length, 5);
+  assert.match(mustermann[0].subArea ?? '', /Zimmer 1-4/);
+
+  // Vogel (Mi.) gets ONLY Wednesday 2027-01-06 with Zimmer 13-18
+  const vogel = preview.entries.filter((e) => e.doctorNormalized === 'Vogel');
+  assert.deepEqual(
+    vogel.map((e) => e.date),
+    ['2027-01-06']
+  );
+  assert.match(vogel[0].subArea ?? '', /Zimmer 13-18/);
+
+  // Beispiel (13.01.) gets ONLY 2027-01-13
+  const beispiel = preview.entries.filter((e) => e.doctorNormalized === 'Beispiel');
+  assert.deepEqual(
+    beispiel.map((e) => e.date),
+    ['2027-01-13']
+  );
+
+  // Bauer (25./26.) gets ONLY 2027-01-25 and 2027-01-26
+  const bauer = preview.entries.filter((e) => e.doctorNormalized === 'Bauer');
+  assert.deepEqual(
+    bauer.map((e) => e.date),
+    ['2027-01-25', '2027-01-26']
+  );
+});
+

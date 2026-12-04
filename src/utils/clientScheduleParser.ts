@@ -38,10 +38,13 @@ const ICU_SHIFT_CODES = new Set([
   'na',
   'adm',
   'fb',
+  'za',
   'cpr',
   'u',
   'wf',
   'ez',
+  'b',
+  'k',
 ]);
 
 const MONTH_NAME_MAP: Record<string, number> = {
@@ -76,55 +79,82 @@ function detectMonthAndYear(
   fileName: string
 ): { year: number; month: number } {
   const lower = fullText.toLowerCase();
+  let textMonth: number | null = null;
+  let textYear: number | null = null;
+  let fileMonth: number | null = null;
+  let fileYear: number | null = null;
 
-  // 1. Look for "Monat YYYY" in text (e.g. "Januar 2026", "Dezember 2025")
+  // 1. Look for "Monat YYYY" in text (e.g. "Januar 2027", "Dezember 2027")
+  // Do NOT return immediately — always cross-check with actual weekday calendar alignment
+  // because PDF headers occasionally contain year typos (e.g. "Dezember 2027" on a Dec 2026 plan).
   for (const [name, num] of Object.entries(MONTH_NAME_MAP)) {
     const regex = new RegExp(`\\b${name}\\s+(20\\d{2})\\b`, 'i');
     const match = lower.match(regex);
     if (match) {
-      return { month: num, year: Number(match[1]) };
-    }
-  }
-
-  // 2. Look for month name alone in text + year from filename or date pattern
-  let detectedMonth: number | null = null;
-  for (const [name, num] of Object.entries(MONTH_NAME_MAP)) {
-    if (name.length >= 4 && new RegExp(`\\b${name}\\b`, 'i').test(lower)) {
-      detectedMonth = num;
+      textMonth = num;
+      textYear = Number(match[1]);
       break;
     }
   }
 
-  // Check for dd.mm.yy or dd.mm.yyyy dates inside text
-  const fullDateMatch = fullText.match(/\b\d{2}\.(\d{2})\.(20\d{2}|\d{2})\b/);
-  let detectedYear: number | null = null;
-  if (fullDateMatch) {
-    const yRaw = fullDateMatch[2];
-    detectedYear = yRaw.length === 2 ? 2000 + Number(yRaw) : Number(yRaw);
-    if (!detectedMonth) detectedMonth = Number(fullDateMatch[1]);
-  }
-
-  // Check filename patterns like _06-26, 12-2025, 1-2026, 09-26
-  if (!detectedYear || !detectedMonth) {
-    const fn4 = fileName.match(/(\d{1,2})[-_](20\d{2})/);
-    if (fn4) {
-      if (!detectedMonth) detectedMonth = Number(fn4[1]);
-      if (!detectedYear) detectedYear = Number(fn4[2]);
-    } else {
-      const fn2 = fileName.match(/[-_](\d{2})[-_](\d{2})(?:[^0-9]|$)/);
-      if (fn2) {
-        const mCand = Number(fn2[1]);
-        const yCand = 2000 + Number(fn2[2]);
-        if (!detectedMonth && mCand >= 1 && mCand <= 12) detectedMonth = mCand;
-        if (!detectedYear && yCand >= 2020 && yCand <= 2035) {
-          // Guard against typo like 07-27 when 01. Mi. is July 2026
-          detectedYear = yCand;
-        }
+  // 2. Look for month name alone in text (e.g. "Januar", "Dezember" in Stationsbesetzung)
+  if (!textMonth) {
+    for (const [name, num] of Object.entries(MONTH_NAME_MAP)) {
+      if (name.length >= 4 && new RegExp(`\\b${name}\\b`, 'i').test(lower)) {
+        textMonth = num;
+        break;
       }
     }
   }
 
-  // Cross-check weekday alignment for "01. Mi." style MED I plans if year seems off
+  // 3. Check for explicit dd.mm.yy or dd.mm.yyyy dates inside text
+  const fullDateMatch = fullText.match(/\b\d{2}\.(\d{2})\.(20\d{2}|\d{2})\b/);
+  if (fullDateMatch) {
+    const yRaw = fullDateMatch[2];
+    if (!textYear) {
+      textYear = yRaw.length === 2 ? 2000 + Number(yRaw) : Number(yRaw);
+    }
+    if (!textMonth) textMonth = Number(fullDateMatch[1]);
+  }
+
+  // 4. Check filename patterns — tolerate spaces, hyphens, underscores, or dots:
+  //    e.g. "Stationsplan 01-27.pdf", "Stationsplan_01-27.pdf", "Dienstplan12-2025.pdf"
+  const fn4 = fileName.match(/(?:^|[\s_-]|[^\d])(\d{1,2})[-_.](20\d{2})(?:[^0-9]|$)/);
+  if (fn4) {
+    const mCand = Number(fn4[1]);
+    const yCand = Number(fn4[2]);
+    if (mCand >= 1 && mCand <= 12) fileMonth = mCand;
+    if (yCand >= 2020 && yCand <= 2035) fileYear = yCand;
+  } else {
+    const fn2 = fileName.match(/(?:^|[\s_-])(\d{1,2})[-_.](\d{2})(?:[^0-9]|$)/);
+    if (fn2) {
+      const mCand = Number(fn2[1]);
+      const yCand = 2000 + Number(fn2[2]);
+      if (mCand >= 1 && mCand <= 12) fileMonth = mCand;
+      if (yCand >= 2020 && yCand <= 2035) fileYear = yCand;
+    }
+  }
+
+  const now = new Date();
+  const detectedMonth = textMonth ?? fileMonth ?? now.getMonth() + 1;
+  let detectedYear = textYear ?? fileYear ?? now.getFullYear();
+
+  // Build ordered unique candidate years prioritizing filename & text hints, then nearby years
+  const baseCandidates = [
+    fileYear,
+    textYear,
+    now.getFullYear(),
+    now.getFullYear() + 1,
+    now.getFullYear() - 1,
+    2026,
+    2027,
+    2025,
+    2028,
+    2024,
+  ].filter((y): y is number => typeof y === 'number' && y >= 2020 && y <= 2035);
+  const candidateYears = Array.from(new Set(baseCandidates));
+
+  // 5a. Weekday cross-check for MED I Dienstplan ("01. Di.", "01. Fr.", etc.)
   const firstDayWdMatch = fullText.match(/\b01\.?\s*(Mo|Di|Mi|Do|Fr|Sa|So)\./i);
   if (firstDayWdMatch && detectedMonth) {
     const wdMap: Record<string, number> = {
@@ -137,26 +167,48 @@ function detectMonthAndYear(
       sa: 6,
     };
     const expectedWd = wdMap[firstDayWdMatch[1].toLowerCase()];
-    const candidateYears = [
-      detectedYear ?? new Date().getFullYear(),
-      2026,
-      2025,
-      2027,
-      2024,
-    ];
     for (const cy of candidateYears) {
       const actualWd = new Date(Date.UTC(cy, detectedMonth - 1, 1)).getUTCDay();
       if (actualWd === expectedWd) {
         detectedYear = cy;
-        break;
+        return { year: detectedYear, month: detectedMonth };
       }
     }
   }
 
-  const now = new Date();
+  // 5b. Monday cross-check for Stationsbesetzung week ranges ("04.01. – 08.01.", "07.12. – 11.12.")
+  // Every weekly column in a Stationsbesetzung starts on a Monday (UTC day === 1) and spans 4 days to Friday.
+  const weekRangeMatches = Array.from(
+    fullText.matchAll(/\b(\d{2})\.(\d{2})\.\s*[-–—]\s*(\d{2})\.(\d{2})\./g)
+  );
+  if (weekRangeMatches.length > 0 && detectedMonth) {
+    // Prefer a week range whose start date falls inside detectedMonth
+    const anchorMatch =
+      weekRangeMatches.find((m) => Number(m[2]) === detectedMonth) ??
+      weekRangeMatches[0];
+    const startDay = Number(anchorMatch[1]);
+    const startMonth = Number(anchorMatch[2]);
+    if (startDay >= 1 && startDay <= 31 && startMonth >= 1 && startMonth <= 12) {
+      for (const cy of candidateYears) {
+        // Adjust anchor year if anchor week starts in Dec for a Jan plan or Jan for a Dec plan
+        let anchorYear = cy;
+        if (detectedMonth === 1 && startMonth === 12) anchorYear = cy - 1;
+        else if (detectedMonth === 12 && startMonth === 1) anchorYear = cy + 1;
+
+        const actualDow = new Date(
+          Date.UTC(anchorYear, startMonth - 1, startDay)
+        ).getUTCDay();
+        if (actualDow === 1) {
+          detectedYear = cy;
+          return { year: detectedYear, month: detectedMonth };
+        }
+      }
+    }
+  }
+
   return {
-    year: detectedYear ?? now.getFullYear(),
-    month: detectedMonth ?? now.getMonth() + 1,
+    year: detectedYear,
+    month: detectedMonth,
   };
 }
 
@@ -442,11 +494,17 @@ function parseKardStationPositioned(
       if (m) {
         const dd = m[1];
         const mm = m[2];
-        const yy = m[3]
-          ? m[3].length === 2
-            ? 2000 + Number(m[3])
-            : Number(m[3])
-          : year;
+        const startMonthNum = Number(mm);
+        let yy: number;
+        if (m[3]) {
+          yy = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]);
+        } else {
+          // Handle year boundary weeks (e.g. "28.12." inside a January plan -> year - 1,
+          // or "01.01." inside a December plan -> year + 1)
+          yy = year;
+          if (month === 1 && startMonthNum === 12) yy = year - 1;
+          else if (month === 12 && startMonthNum === 1) yy = year + 1;
+        }
         mondayIso = `${yy}-${mm}-${dd}`;
       }
     }
@@ -500,6 +558,94 @@ function parseKardStationPositioned(
     }
   }
 
+  const anchorY = (areaName: string): number | null => {
+    const found = sectionAnchors.find((a) => a.area === areaName);
+    return found ? found.y : null;
+  };
+
+  // Helper to resolve exact target dates within a Mon-Fri week when a cell contains
+  // a partial-week note like "(07.12.)", "(13.01.)", "(25./26.)", "(04./05.)", "(bis 06.01.)", "(ab 06.01.)", "(Mi.)"
+  const resolveWeekTargetDates = (
+    mondayIso: string,
+    cellText: string
+  ): string[] => {
+    const weekDates = [0, 1, 2, 3, 4].map((offset) =>
+      addDaysToIsoDate(mondayIso, offset)
+    );
+    const paren = cellText.match(/\(([^)]+)\)/);
+    if (!paren) return weekDates;
+    const note = paren[1].trim();
+
+    // 1. Single weekday abbreviation like "(Mi.)", "(Mo.)", "(Fr.)"
+    const wdOnly = note.match(/^(Mo|Di|Mi|Do|Fr)\.?$/i);
+    if (wdOnly) {
+      const map: Record<string, number> = { mo: 0, di: 1, mi: 2, do: 3, fr: 4 };
+      const idx = map[wdOnly[1].toLowerCase()];
+      return idx !== undefined ? [weekDates[idx]] : weekDates;
+    }
+
+    // 2. "bis dd.mm." -> from Monday up to and including dd.mm.
+    const bisMatch = note.match(/^bis\s+(\d{1,2})\.(\d{1,2})\.?$/i);
+    if (bisMatch) {
+      const targetSuffix = `-${bisMatch[2].padStart(2, '0')}-${bisMatch[1].padStart(2, '0')}`;
+      const matched = weekDates.filter((d) => d.slice(4) <= targetSuffix);
+      if (matched.length > 0) return matched;
+    }
+
+    // 3. "ab dd.mm." -> from dd.mm. through Friday
+    const abMatch = note.match(/^ab\s+(\d{1,2})\.(\d{1,2})\.?$/i);
+    if (abMatch) {
+      const targetSuffix = `-${abMatch[2].padStart(2, '0')}-${abMatch[1].padStart(2, '0')}`;
+      const matched = weekDates.filter((d) => d.slice(4) >= targetSuffix);
+      if (matched.length > 0) return matched;
+    }
+
+    // 4. Single exact date "(07.12.)" or "(13.01.)"
+    const singleDate = note.match(/^(\d{1,2})\.(\d{1,2})\.?$/);
+    if (singleDate) {
+      const dd = singleDate[1].padStart(2, '0');
+      const mm = singleDate[2].padStart(2, '0');
+      const exactInWeek = weekDates.find((d) => d.endsWith(`-${mm}-${dd}`));
+      if (exactInWeek) return [exactInWeek];
+      // Even if outside Mon-Fri, construct exact date using the week's year
+      const weekYear = Number(mondayIso.slice(0, 4));
+      return [`${weekYear}-${mm}-${dd}`];
+    }
+
+    // 5. Slash-separated day list like "(25./26.)" or "(04./05.)" or "(07./08.)"
+    if (/^\d{1,2}\.?\s*(?:\/\s*\d{1,2}\.?)+$/.test(note)) {
+      const days = Array.from(note.matchAll(/\d{1,2}/g)).map((m) =>
+        m[0].padStart(2, '0')
+      );
+      const matched = weekDates.filter((d) => days.includes(d.slice(8, 10)));
+      if (matched.length > 0) return matched;
+    }
+
+    // 6. Explicit day range like "(22.-24.)"
+    const rangeMatch = note.match(/^(\d{1,2})\.\s*[-–]\s*(\d{1,2})\.?$/);
+    if (rangeMatch) {
+      const startDay = Number(rangeMatch[1]);
+      const endDay = Number(rangeMatch[2]);
+      const matched = weekDates.filter((d) => {
+        const dayNum = Number(d.slice(8, 10));
+        return dayNum >= startDay && dayNum <= endDay;
+      });
+      if (matched.length > 0) return matched;
+    }
+
+    return weekDates;
+  };
+
+  // Pre-compute known Y boundaries for multi-row merged blocks (Oberärzte, Urlaub/ZA, etc.)
+  const hklY = anchorY('HKL');
+  const cpuY = anchorY('CPU');
+  const tkY = anchorY('Tagesklinik/UKG');
+  const echoY = anchorY('Echokardiographie');
+  const oaY = anchorY('Oberärzte');
+  const epuY = anchorY('EPU');
+  const dienstY = anchorY('Dienstärzte');
+  const urlaubY = anchorY('Urlaub/ZA');
+
   const entries: RawShiftEntry[] = [];
   const seen = new Set<string>();
 
@@ -508,15 +654,41 @@ function parseKardStationPositioned(
 
     // Extract optional Zimmer sub-area on the left side
     const leftItems = row.items.filter((it) => it.x < firstWeekX - colGap * 0.45);
-    const zimmerMatch = leftItems
-      .map((i) => i.str.trim())
-      .join(' ')
-      .match(/Zimmer\s*\d+\s*[-–]\s*\d+/i);
-    const subZimmer = zimmerMatch ? zimmerMatch[0] : undefined;
+    const leftCombined = leftItems.map((i) => i.str.trim()).join(' ');
+    const zimmerMatch = leftCombined.match(/Zimmer\s*\d+\s*[-–]\s*\d+/i);
+    const subZimmer = zimmerMatch ? zimmerMatch[0].replace(/\s+/g, ' ') : undefined;
 
-    // Determine which section this row belongs to via nearest section anchor in Y
+    // Determine exact section using Zimmer labels + vertical block boundaries (prevents tall merged blocks
+    // like Oberärzte and Urlaub/ZA from bleeding into Echokardiographie or Dienstärzte)
     let area = 'Station 7-1';
-    if (sectionAnchors.length > 0) {
+    if (subZimmer && /Zimmer\s*(1\s*[-–]\s*4|5\s*[-–]\s*8|13\s*[-–]\s*18)/i.test(subZimmer)) {
+      area = 'Station 7-1';
+    } else if (subZimmer && /Zimmer\s*(8\s*[-–]\s*10|11\s*[-–]\s*14)/i.test(subZimmer)) {
+      area = 'Station 5-1';
+    } else if (hklY !== null && Math.abs(row.y - hklY) <= 10) {
+      area = 'HKL';
+    } else if (cpuY !== null && Math.abs(row.y - cpuY) <= 10) {
+      area = 'CPU';
+    } else if (tkY !== null && Math.abs(row.y - tkY) <= 18) {
+      area = 'Tagesklinik/UKG';
+    } else if (echoY !== null && Math.abs(row.y - echoY) <= 18) {
+      area = 'Echokardiographie';
+    } else if (epuY !== null && Math.abs(row.y - epuY) <= 16) {
+      area = 'EPU';
+    } else if (dienstY !== null && Math.abs(row.y - dienstY) <= 16) {
+      area = 'Dienstärzte';
+    } else if (
+      oaY !== null &&
+      (echoY === null || row.y < echoY - 18) &&
+      (epuY === null || row.y > epuY + 16)
+    ) {
+      area = 'Oberärzte';
+    } else if (
+      urlaubY !== null &&
+      (dienstY === null ? row.y <= urlaubY + 60 : row.y < dienstY - 16)
+    ) {
+      area = 'Urlaub/ZA';
+    } else if (sectionAnchors.length > 0) {
       let best = sectionAnchors[0];
       let bestDist = Math.abs(row.y - best.y);
       for (const anchor of sectionAnchors) {
@@ -549,25 +721,10 @@ function parseKardStationPositioned(
       const cellText = tokens.join(' ').trim();
       if (!cellText || cellText === '-') continue;
 
-      // Check for explicit partial day range like "Beispiel (22.-24.)"
-      const partialRange = cellText.match(/\((\d{1,2})\.\s*[-–]\s*(\d{1,2})\.?\)/);
       const doctors = extractDoctorsFromCell(cellText);
+      const targetDates = resolveWeekTargetDates(weekInfo.mondayIso, cellText);
 
       for (const doc of doctors) {
-        const targetDates: string[] = [];
-        if (partialRange) {
-          const startDay = Number(partialRange[1]);
-          const endDay = Number(partialRange[2]);
-          const mmStr = String(month).padStart(2, '0');
-          for (let d = startDay; d <= endDay; d++) {
-            targetDates.push(`${year}-${mmStr}-${String(d).padStart(2, '0')}`);
-          }
-        } else {
-          for (let offset = 0; offset < 5; offset++) {
-            targetDates.push(addDaysToIsoDate(weekInfo.mondayIso, offset));
-          }
-        }
-
         const subParts = [subZimmer, doc.subNote, `KW ${kw}`].filter(Boolean);
         const subArea = subParts.join(' · ');
 

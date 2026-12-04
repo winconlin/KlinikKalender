@@ -13,6 +13,8 @@ export type ShiftCategory =
   | 'sonder'
   | 'frei';
 
+export type DayOverrideKey = 'fri' | 'sat' | 'sun';
+
 export interface WeekendTimeOverride {
   enabled: boolean;
   startTime: string; // HH:MM
@@ -26,11 +28,12 @@ export interface ShiftRule {
   label: string;
   department: DepartmentType;
   category: ShiftCategory;
-  startTime: string; // HH:MM
+  startTime: string; // HH:MM (Mo-Do default, or Mo-Fr if no fri override)
   endTime: string; // HH:MM
   spansMidnight: boolean;
   allDay: boolean;
   weekendOverride?: WeekendTimeOverride;
+  dayOverrides?: Partial<Record<DayOverrideKey, WeekendTimeOverride>>;
   includeInCalendar: boolean;
   reminderMinutes: number; // 0 = no reminder
   colorHex: string;

@@ -26,7 +26,7 @@ import { ChangeLogView } from './components/ChangeLogView';
 import { IcsExportView } from './components/IcsExportView';
 import { SettingsView } from './components/SettingsView';
 
-const LOCAL_STORAGE_KEY = 'klinikplan_state_backup_v2';
+const LOCAL_STORAGE_KEY = 'klinikplan_state_backup_v3';
 
 const TAB_TITLES: Record<ActiveTab, string> = {
   calendar: 'Kalender & Dienste',

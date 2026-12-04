@@ -28,6 +28,40 @@ const DOCTOR_ALIASES: Record<string, string> = {
   könig: 'König',
 };
 
+const NON_DOCTOR_TOKENS = new Set([
+  'mo', 'di', 'mi', 'do', 'fr', 'sa', 'so',
+  'montag', 'dienstag', 'mittwoch', 'donnerstag', 'freitag', 'samstag', 'sonntag',
+  'notarzt', 'na', 'zna', 'its', 'icu', 'cpu', 'hkl', 'epu', 'ukg',
+  'echo', 'echokardiographie', 'tagesklinik', 'station', 'zimmer',
+  'oberärzte', 'oberaerzte', 'assistenten', 'dienstärzte', 'dienstaerzte',
+  'urlaub', 'zeitausgleich', 'za', 'frei', 'krank', 'wahlfrei', 'wf',
+  'fortbildung', 'fb', 'elternzeit', 'ez', 'administration', 'adm', 'cpr', 'block',
+  'visite', 'hausdienst', 'hintergrund', 'dienst', 'kalenderwoche', 'kw',
+  'ab', 'bis', 'nur', 'vormittags', 'nachmittags', 'halbtags', 'vertretung',
+  'oa', 'ca', 'fa', 'aa', 'pj', 'tag', 'nacht', 'spät', 'früh',
+]);
+
+/**
+ * Validates that a parsed token is an actual person name and NOT a date,
+ * weekday abbreviation ("Mi."), room/area label, or clinical role ("Notarzt", "ZNA").
+ */
+export function isValidDoctorName(candidate: string): boolean {
+  const cleaned = candidate.replace(/\.+$/g, '').trim();
+  if (!cleaned || cleaned.length < 2) return false;
+  // Reject any token containing digits (e.g. "07.12.", "13.01.", "25./26.", "04./05.")
+  if (/\d/.test(cleaned)) return false;
+  // Must contain at least two letters
+  if (!/[A-Za-zÄÖÜäöüß]{2,}/.test(cleaned)) return false;
+  // Reject standalone punctuation or weekday/role keywords
+  const lower = cleaned.toLowerCase();
+  if (NON_DOCTOR_TOKENS.has(lower)) return false;
+  if (/^(bis|ab|nur|station|zimmer|kw)\b/i.test(lower)) return false;
+  if (/^(mo|di|mi|do|fr|sa|so)(\s*[-/,]\s*(mo|di|mi|do|fr|sa|so))+$/i.test(lower)) {
+    return false;
+  }
+  return true;
+}
+
 /**
  * Normalizes a doctor name from schedule cells:
  * - Removes part-time percentage suffixes ("Lindner 80%" -> "Lindner")
@@ -51,7 +85,8 @@ export function normalizeDoctorName(raw: string): string {
  * Extracts one or more doctors from compound cells such as:
  * - "Mustermann/Bergmann" -> Mustermann, Bergmann (shared)
  * - "Vogel (Krämer)" -> Vogel + Krämer (Vertretung/Backup)
- * - "Beispiel (22.-24.)" -> Beispiel (note: "22.-24.")
+ * - "Beispiel (22.-24.)" / "Beispiel (07.12.)" / "Beispiel (25./26.)" / "Beispiel (bis 06.01.)" -> Beispiel + date note
+ * - "Beispiel (Notarzt)" / "Beispiel (ZNA)" / "Beispiel (Mi.)" -> Beispiel + role/weekday note (NEVER a second doctor!)
  */
 export function extractDoctorsFromCell(
   cellValue: string
@@ -59,26 +94,28 @@ export function extractDoctorsFromCell(
   const trimmed = cellValue.trim();
   if (!trimmed || trimmed === '-' || trimmed === '–') return [];
 
-  // Check for parenthetical date range like "Beispiel (22.-24.)"
-  const dateRangeMatch = trimmed.match(/^([^(]+)\((\d{1,2}\.\s*[-–]\s*\d{1,2}\.?)\)$/);
-  if (dateRangeMatch) {
-    const name = normalizeDoctorName(dateRangeMatch[1]);
-    return name
-      ? [{ name, raw: trimmed, subNote: `Zeitraum ${dateRangeMatch[2].trim()}` }]
-      : [];
-  }
+  // Handle parenthetical content: "Name (content)" or "Name( content)"
+  const parenMatch = trimmed.match(/^([^(]+?)\s*\(([^)]+)\)\s*$/);
+  if (parenMatch) {
+    const primary = normalizeDoctorName(parenMatch[1]);
+    const innerRaw = parenMatch[2].trim();
+    const innerNorm = normalizeDoctorName(innerRaw);
 
-  // Check for parenthetical backup doctor like "Vogel (Krämer)"
-  const backupMatch = trimmed.match(/^([^(]+)\(([^)]+)\)$/);
-  if (backupMatch) {
-    const primary = normalizeDoctorName(backupMatch[1]);
-    const secondaryRaw = backupMatch[2].trim();
-    const secondary = normalizeDoctorName(secondaryRaw);
-    const results: Array<{ name: string; raw: string; subNote?: string }> = [];
-    if (primary) results.push({ name: primary, raw: trimmed });
-    if (secondary && secondary.toLowerCase() !== primary.toLowerCase()) {
+    if (!isValidDoctorName(primary)) return [];
+
+    // If parenthetical content is NOT a valid doctor name (e.g. "07.12.", "13.01.", "25./26.",
+    // "04./05.", "bis 06.01.", "ab 06.01.", "Mi.", "Notarzt", "ZNA"), keep it purely as a note!
+    if (!isValidDoctorName(innerRaw) || !isValidDoctorName(innerNorm)) {
+      return [{ name: primary, raw: trimmed, subNote: innerRaw }];
+    }
+
+    // Otherwise treat parenthetical as a backup/parallel colleague (e.g. "Vogel (Krämer)")
+    const results: Array<{ name: string; raw: string; subNote?: string }> = [
+      { name: primary, raw: trimmed },
+    ];
+    if (innerNorm.toLowerCase() !== primary.toLowerCase()) {
       results.push({
-        name: secondary,
+        name: innerNorm,
         raw: trimmed,
         subNote: `Vertretung / Parallel (${primary})`,
       });
@@ -86,20 +123,22 @@ export function extractDoctorsFromCell(
     return results;
   }
 
-  // Check for slash-separated shared assignments like "Mustermann/Bergmann"
+  // Handle slash-separated shared assignments like "Mustermann/Bergmann"
   if (trimmed.includes('/')) {
-    const parts = trimmed.split('/').map((p) => p.trim()).filter(Boolean);
-    return parts
-      .map((part) => ({
-        name: normalizeDoctorName(part),
-        raw: trimmed,
-        subNote: parts.length > 1 ? `Geteilt (${trimmed})` : undefined,
-      }))
-      .filter((item) => Boolean(item.name));
+    const parts = trimmed
+      .split('/')
+      .map((p) => normalizeDoctorName(p))
+      .filter((name) => isValidDoctorName(name));
+    if (parts.length === 0) return [];
+    return parts.map((name) => ({
+      name,
+      raw: trimmed,
+      subNote: parts.length > 1 ? `Geteilt (${trimmed})` : undefined,
+    }));
   }
 
   const single = normalizeDoctorName(trimmed);
-  return single ? [{ name: single, raw: trimmed }] : [];
+  return isValidDoctorName(single) ? [{ name: single, raw: trimmed }] : [];
 }
 
 /**
@@ -242,24 +281,47 @@ export function resolveRuleForEntry(
   };
 }
 
+export function getIsoWeekday(isoDate: string): number | null {
+  const match = isoDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return null;
+  const d = new Date(
+    Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+  );
+  return d.getUTCDay(); // 0 = Sun, 1 = Mon, ..., 5 = Fri, 6 = Sat
+}
+
 export function resolveEffectiveTiming(rule: ShiftRule, isoDate: string) {
-  const weekend = isWeekendIsoDate(isoDate);
-  if (!rule.allDay && weekend && rule.weekendOverride?.enabled) {
-    const { startTime, endTime, spansMidnight } = rule.weekendOverride;
-    const endDate = spansMidnight ? addDaysToIsoDate(isoDate, 1) : isoDate;
-    return {
-      startTime,
-      endTime,
-      spansMidnight,
-      endDate,
-      durationHours: calculateShiftDurationHours(
+  if (!rule.allDay) {
+    const dow = getIsoWeekday(isoDate);
+    let activeOverride = undefined;
+    if (dow === 5 && rule.dayOverrides?.fri?.enabled) {
+      activeOverride = rule.dayOverrides.fri;
+    } else if (dow === 6 && rule.dayOverrides?.sat?.enabled) {
+      activeOverride = rule.dayOverrides.sat;
+    } else if (dow === 0 && rule.dayOverrides?.sun?.enabled) {
+      activeOverride = rule.dayOverrides.sun;
+    } else if ((dow === 0 || dow === 6) && rule.weekendOverride?.enabled) {
+      activeOverride = rule.weekendOverride;
+    }
+
+    if (activeOverride) {
+      const { startTime, endTime, spansMidnight } = activeOverride;
+      const endDate = spansMidnight ? addDaysToIsoDate(isoDate, 1) : isoDate;
+      return {
         startTime,
         endTime,
         spansMidnight,
-        false
-      ),
-    };
+        endDate,
+        durationHours: calculateShiftDurationHours(
+          startTime,
+          endTime,
+          spansMidnight,
+          false
+        ),
+      };
+    }
   }
+
   const endDate = rule.allDay
     ? isoDate
     : rule.spansMidnight
@@ -470,10 +532,12 @@ export function getAllKnownDoctors(plans: SchedulePlan[]): string[] {
   for (const plan of plans) {
     for (const doc of plan.doctors) {
       const norm = normalizeDoctorName(doc);
-      if (norm) set.add(norm);
+      if (isValidDoctorName(norm)) set.add(norm);
     }
     for (const entry of plan.entries) {
-      if (entry.doctorNormalized) set.add(entry.doctorNormalized);
+      if (isValidDoctorName(entry.doctorNormalized)) {
+        set.add(entry.doctorNormalized);
+      }
     }
   }
   return Array.from(set).sort((a, b) => a.localeCompare(b, 'de'));

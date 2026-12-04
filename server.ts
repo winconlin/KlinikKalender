@@ -42,7 +42,10 @@ function loadStore(): AppStoreState {
         parsed &&
         Array.isArray(parsed.plans) &&
         parsed.settings?.shiftRules &&
-        !parsed.plans.some((p) => p.id.startsWith('seed-'))
+        !parsed.plans.some((p) => p.id.startsWith('seed-')) &&
+        parsed.settings.shiftRules.some(
+          (r) => r.id === 'kard-hausdienst' && Boolean(r.dayOverrides?.fri)
+        )
       ) {
         return parsed;
       }
