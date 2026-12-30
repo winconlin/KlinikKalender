@@ -276,7 +276,6 @@ export function resolveRuleForEntry(
     allDay: false,
     includeInCalendar: true,
     reminderMinutes: 60,
-    colorHex: '#0F766E',
     location: DEPARTMENT_LABELS[department],
   };
 }
@@ -629,7 +628,6 @@ export function resolveCalendarEventsForDoctor(
         description: descLines.join('\n'),
         location: rule.location || plan.departmentLabel,
         category: rule.category,
-        colorHex: rule.colorHex,
         date: entry.date,
         endDate: timing.endDate,
         startTime: timing.startTime,
@@ -671,7 +669,6 @@ export function resolveCalendarEventsForDoctor(
         description: `Dieser Dienst (${cancelled.code}) wurde in einer neueren Dienstplan-Version entfernt.`,
         location: rule.location || cancelled.departmentLabel,
         category: rule.category,
-        colorHex: '#DC2626',
         date: cancelled.date,
         endDate: timing.endDate,
         startTime: timing.startTime,
@@ -690,6 +687,16 @@ export function resolveCalendarEventsForDoctor(
     if (a.allDay !== b.allDay) return a.allDay ? -1 : 1;
     return a.startTime.localeCompare(b.startTime);
   });
+}
+
+/** Events that differ from the plan version the user imported before. */
+export function filterChangedEvents(events: CalendarEvent[]): CalendarEvent[] {
+  return events.filter(
+    (ev) =>
+      ev.status === 'CANCELLED' ||
+      ev.recentChange !== undefined ||
+      ev.sequence > 0
+  );
 }
 
 // --- RFC 5545 iCalendar (.ics) Generation ---

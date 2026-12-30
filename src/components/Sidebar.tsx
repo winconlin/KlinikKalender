@@ -7,54 +7,50 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react';
-
-export type ActiveTab =
-  | 'calendar'
-  | 'import'
-  | 'changes'
-  | 'export'
-  | 'settings';
+import { ActiveTab, navigateToTab } from '../utils/urlState';
+import { iconButton } from './ui';
 
 interface SidebarProps {
   activeTab: ActiveTab;
-  onSelectTab: (tab: ActiveTab) => void;
-  changesCount: number;
-  plansCount: number;
   mobileOpen: boolean;
   onCloseMobile: () => void;
 }
 
+export const TAB_LABELS: Record<ActiveTab, string> = {
+  calendar: 'Kalender',
+  import: 'Dienstpläne',
+  changes: 'Änderungen',
+  export: 'Export',
+  settings: 'Dienstzeiten',
+};
+
 const NAV_ITEMS: Array<{
   id: ActiveTab;
-  label: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { id: 'calendar', label: 'Kalender & Dienste', icon: Calendar },
-  { id: 'import', label: 'Pläne & Import', icon: FileUp },
-  { id: 'changes', label: 'Änderungsprotokoll', icon: History },
-  { id: 'export', label: 'ICS / iCal Export', icon: Download },
-  { id: 'settings', label: 'Dienstzeiten', icon: SlidersHorizontal },
+  { id: 'calendar', icon: Calendar },
+  { id: 'import', icon: FileUp },
+  { id: 'changes', icon: History },
+  { id: 'export', icon: Download },
+  { id: 'settings', icon: SlidersHorizontal },
 ];
 
 export function Sidebar({
   activeTab,
-  onSelectTab,
-  changesCount,
-  plansCount,
   mobileOpen,
   onCloseMobile,
 }: SidebarProps) {
   const navContent = (
     <div className="flex h-full flex-col bg-white border-r border-slate-200">
-      <div className="flex items-center justify-between px-6 h-16 border-b border-slate-200 shrink-0">
-        <span className="font-display text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap">
+      <div className="flex items-center justify-between pl-6 pr-3 h-16 shrink-0">
+        <span className="font-display text-lg font-bold tracking-tight text-slate-900">
           KlinikPlan
         </span>
         <button
           type="button"
           onClick={onCloseMobile}
           aria-label="Navigation schließen"
-          className="lg:hidden p-2 -mr-2 text-slate-500 hover:text-slate-900 rounded-md"
+          className={`lg:hidden ${iconButton}`}
         >
           <X className="w-5 h-5" />
         </button>
@@ -62,67 +58,37 @@ export function Sidebar({
 
       <nav
         aria-label="Hauptnavigation"
-        className="flex-1 px-3 py-5 space-y-1 overflow-y-auto"
+        className="flex-1 px-3 py-2 space-y-1 overflow-y-auto"
       >
-        {NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          const isActive = activeTab === item.id;
-          const count =
-            item.id === 'changes'
-              ? changesCount
-              : item.id === 'import'
-              ? plansCount
-              : 0;
-
+        {NAV_ITEMS.map(({ id, icon: Icon }) => {
+          const isActive = activeTab === id;
           return (
             <button
-              key={item.id}
+              key={id}
               type="button"
               onClick={() => {
-                onSelectTab(item.id);
+                navigateToTab(id);
                 onCloseMobile();
               }}
               aria-current={isActive ? 'page' : undefined}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
+              className={`w-full flex items-center gap-3 px-3 h-10 rounded-lg text-sm font-medium transition-colors ${
                 isActive
                   ? 'bg-teal-50 text-teal-800'
                   : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
               }`}
             >
-              <span className="flex items-center gap-3 min-w-0">
-                <Icon
-                  className={`w-4 h-4 shrink-0 ${
-                    isActive ? 'text-teal-700' : 'text-slate-400'
-                  }`}
-                />
-                <span className="truncate">{item.label}</span>
-              </span>
-              {count > 0 && (
-                <span
-                  className={`text-xs font-mono tabular-nums ${
-                    isActive ? 'text-teal-700 font-semibold' : 'text-slate-400'
-                  }`}
-                >
-                  {count}
-                </span>
-              )}
+              <Icon className="w-4 h-4 shrink-0" />
+              {TAB_LABELS[id]}
             </button>
           );
         })}
       </nav>
-
-      <div className="px-6 py-4 border-t border-slate-200 text-xs text-slate-500 space-y-1">
-        <p className="font-medium text-slate-700">Lokaler Betrieb</p>
-        <p className="leading-relaxed">
-          Alle Einstellungen und Dienstpläne werden lokal gespeichert. Export als RFC 5545 (.ics).
-        </p>
-      </div>
     </div>
   );
 
   return (
     <>
-      <aside className="hidden lg:block w-64 shrink-0 h-screen sticky top-0">
+      <aside className="hidden lg:block w-56 shrink-0 h-screen sticky top-0">
         {navContent}
       </aside>
 
@@ -131,15 +97,13 @@ export function Sidebar({
           className="fixed inset-0 z-50 lg:hidden flex"
           role="dialog"
           aria-modal="true"
-          aria-label="Seitennavigation"
+          aria-label="Navigation"
         >
           <div
             className="fixed inset-0 bg-slate-900/40"
             onClick={onCloseMobile}
           />
-          <div className="relative w-72 max-w-[85vw] h-full shadow-xl">
-            {navContent}
-          </div>
+          <div className="relative w-72 max-w-[85vw] h-full">{navContent}</div>
         </div>
       )}
     </>
