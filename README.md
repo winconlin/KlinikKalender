@@ -180,7 +180,7 @@ Nein! Die komplette Auswertung passiert direkt in Ihrem Browser auf Ihrem Handy 
 Nein. Sie öffnen einfach die Webseite im Browser — fertig.
 
 **Ich habe den Dienstplan nur als Handyfoto (JPG/PNG) bekommen. Klappt das auch?**  
-Ja! KlinikPlan besitzt eine eingebaute Texterkennung (OCR) direkt im Browser. Achten Sie beim Fotografieren auf gutes Licht, scharfe Schrift und dass die Tabelle möglichst gerade fotografiert ist. Prüfen Sie nach dem Auslesen kurz die Vorschau-Tabelle, bevor Sie speichern. *(Am genauesten funktioniert immer die Original-PDF-, Word- oder Excel-Datei.)*
+Ja! KlinikPlan besitzt eine eingebaute Texterkennung (OCR) direkt im Browser. Achten Sie beim Fotografieren auf gutes Licht und scharfe Schrift. Der ganze Plan samt Überschrift und Kopfzeile muss auf dem Bild sein, denn daran erkennt die App Monat, Tage und Spalten. Leicht schräg aufgenommene Fotos gleicht sie aus. Vergleichen Sie die Vorschau mit dem Plan, bevor Sie speichern, denn einzelne Namen oder Dienste können fehlen. *(Am genauesten funktioniert immer die Original-PDF-, Word- oder Excel-Datei.)*
 
 **Bleiben meine Dienstzeiten und importierten Pläne beim nächsten Öffnen erhalten?**  
 Ja, solange Sie denselben Browser auf demselben Gerät verwenden und die Browser-Daten nicht löschen. Im privaten/Inkognito-Modus speichert der Browser beim Schließen allerdings keine Daten.
