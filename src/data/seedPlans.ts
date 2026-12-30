@@ -1,6 +1,5 @@
 import {
   AppStoreState,
-  AttachedSampleFile,
   RawShiftEntry,
   SchedulePlan,
 } from '../types/schedule';
@@ -276,9 +275,3 @@ export function createInitialStoreState(): AppStoreState {
     settings: DEFAULT_SETTINGS,
   };
 }
-
-/**
- * Keine echten Klinik-PDFs im Repository hinterlegt (Datenschutz).
- * Alle Dienstpläne werden lokal vom eigenen Gerät im Browser eingelesen.
- */
-export const ATTACHED_SAMPLE_FILES: AttachedSampleFile[] = [];

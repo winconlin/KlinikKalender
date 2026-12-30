@@ -1,59 +1,42 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Download, Menu, UserCheck } from 'lucide-react';
+import { Download, Menu, X } from 'lucide-react';
 import {
   AppSettings,
   AppStoreState,
-  AttachedSampleFile,
   DepartmentType,
   ParsedSchedulePreview,
   SchedulePlan,
+  ShiftChangeRecord,
 } from './types/schedule';
-import {
-  ATTACHED_SAMPLE_FILES,
-  createInitialStoreState,
-} from './data/seedPlans';
+import { createInitialStoreState } from './data/seedPlans';
+import { DEPARTMENT_SHORT_LABELS } from './data/defaultShiftRules';
 import {
   diffSchedulePlans,
+  filterChangedEvents,
   generateIcsContent,
   getAllKnownDoctors,
   resolveCalendarEventsForDoctor,
   slugifyForUid,
 } from './utils/shiftEngine';
-import { ActiveTab, Sidebar } from './components/Sidebar';
+import { presetTabParam, useActiveTab } from './utils/urlState';
+import { Sidebar, TAB_LABELS } from './components/Sidebar';
 import { CalendarDashboard } from './components/CalendarDashboard';
 import { PlanImportView } from './components/PlanImportView';
 import { ChangeLogView } from './components/ChangeLogView';
 import { IcsExportView } from './components/IcsExportView';
 import { SettingsView } from './components/SettingsView';
+import { card, fieldInput, iconButton, primaryButton } from './components/ui';
 
 const LOCAL_STORAGE_KEY = 'klinikplan_state_backup_v3';
-
-const TAB_TITLES: Record<ActiveTab, string> = {
-  calendar: 'Kalender & Dienste',
-  import: 'Pläne & Import',
-  changes: 'Änderungsprotokoll',
-  export: 'ICS / iCal Export',
-  settings: 'Dienstzeiten',
-};
 
 export default function App() {
   const [store, setStore] = useState<AppStoreState>(() =>
     createInitialStoreState()
   );
-  const [attachedSamples, setAttachedSamples] = useState<AttachedSampleFile[]>(
-    ATTACHED_SAMPLE_FILES
-  );
   const [hasBackend, setHasBackend] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<ActiveTab>('calendar');
+  const activeTab = useActiveTab();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
-  // Calendar view state (defaults to July 2026 where both MED I Dienstplan + Stationsbesetzung are loaded)
-  const [activeYear, setActiveYear] = useState<number>(2026);
-  const [activeMonth, setActiveMonth] = useState<number>(7);
-  const [departmentFilter, setDepartmentFilter] = useState<
-    DepartmentType | 'all'
-  >('all');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const showToast = useCallback((msg: string) => {
@@ -75,9 +58,6 @@ export default function App() {
           if (!cancelled && data.state) {
             setHasBackend(true);
             setStore(data.state);
-            if (Array.isArray(data.attachedSamples)) {
-              setAttachedSamples(data.attachedSamples);
-            }
             try {
               localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(data.state));
             } catch {
@@ -125,30 +105,9 @@ export default function App() {
     [store.plans]
   );
 
-  const resolvedEvents = useMemo(
-    () =>
-      resolveCalendarEventsForDoctor(store, store.selectedDoctor, {
-        departmentFilter,
-      }),
-    [store, departmentFilter]
-  );
-
-  const allDoctorEvents = useMemo(
-    () =>
-      resolveCalendarEventsForDoctor(store, store.selectedDoctor, {
-        departmentFilter: 'all',
-      }),
+  const doctorEvents = useMemo(
+    () => resolveCalendarEventsForDoctor(store, store.selectedDoctor),
     [store]
-  );
-
-  const changesForDoctorCount = useMemo(
-    () =>
-      store.changes.filter(
-        (c) =>
-          c.doctorNormalized.toLowerCase() ===
-          store.selectedDoctor.toLowerCase()
-      ).length,
-    [store.changes, store.selectedDoctor]
   );
 
   const handleSelectDoctor = async (doctorName: string) => {
@@ -176,6 +135,7 @@ export default function App() {
     const nextState: AppStoreState = { ...store, settings: nextSettings };
     setStore(nextState);
     persistLocalBackup(nextState);
+    showToast('Dienstzeiten gespeichert');
     if (!hasBackend) return;
     try {
       const res = await fetch('./api/settings', {
@@ -193,6 +153,26 @@ export default function App() {
     }
   };
 
+  const announceCommit = (
+    preview: ParsedSchedulePreview,
+    newChanges: ShiftChangeRecord[]
+  ) => {
+    presetTabParam(
+      'calendar',
+      'monat',
+      `${preview.year}-${String(preview.month).padStart(2, '0')}`
+    );
+    const name = `${DEPARTMENT_SHORT_LABELS[preview.department]}, ${preview.monthLabel}`;
+    const count = newChanges.filter(
+      (chg) =>
+        chg.doctorNormalized.toLowerCase() ===
+        store.selectedDoctor.toLowerCase()
+    ).length;
+    if (count === 0) showToast(`${name} gespeichert`);
+    else if (count === 1) showToast(`${name} gespeichert, 1 Änderung`);
+    else showToast(`${name} gespeichert, ${count} Änderungen`);
+  };
+
   const handleCommitPreview = async (preview: ParsedSchedulePreview) => {
     if (hasBackend) {
       try {
@@ -206,17 +186,10 @@ export default function App() {
           const data = await res.json();
           setStore(data.state);
           persistLocalBackup(data.state);
-          setActiveYear(preview.year);
-          setActiveMonth(preview.month);
-          if (data.newChangesCount > 0) {
-            showToast(
-              `${preview.monthLabel} gespeichert — ${data.newChangesCount} Planänderung(en) automatisch erkannt.`
-            );
-          } else {
-            showToast(
-              `${preview.departmentLabel} (${preview.monthLabel}) gespeichert.`
-            );
-          }
+          announceCommit(
+            preview,
+            data.state.changes.slice(0, data.newChangesCount)
+          );
           return;
         }
       } catch {
@@ -288,15 +261,7 @@ export default function App() {
 
     setStore(nextState);
     persistLocalBackup(nextState);
-    setActiveYear(preview.year);
-    setActiveMonth(preview.month);
-    if (diff.changes.length > 0) {
-      showToast(
-        `${preview.monthLabel} gespeichert — ${diff.changes.length} Planänderung(en) automatisch erkannt.`
-      );
-    } else {
-      showToast(`${preview.departmentLabel} (${preview.monthLabel}) gespeichert.`);
-    }
+    announceCommit(preview, diff.changes);
   };
 
   const handleDeletePlan = async (planId: string) => {
@@ -309,7 +274,7 @@ export default function App() {
           const data = await res.json();
           setStore(data.state);
           persistLocalBackup(data.state);
-          showToast('Dienstplan wurde entfernt.');
+          showToast('Dienstplan gelöscht');
           return;
         }
       } catch {
@@ -323,7 +288,7 @@ export default function App() {
     };
     setStore(nextState);
     persistLocalBackup(nextState);
-    showToast('Dienstplan wurde entfernt.');
+    showToast('Dienstplan gelöscht');
   };
 
   const handleClearDemoPlans = async () => {
@@ -350,97 +315,7 @@ export default function App() {
     };
     setStore(nextState);
     persistLocalBackup(nextState);
-    showToast('Alle Demo-Pläne wurden entfernt.');
-  };
-
-  /**
-   * Simulates a realistic v+1 revision of an existing schedule for the currently
-   * selected doctor (swapping one shift, removing one shift, adding one shift)
-   * so the doctor can immediately experience automatic diff detection & Delta-ICS.
-   */
-  const handleSimulateUpdate = async (plan: SchedulePlan) => {
-    const doctorNorm = store.selectedDoctor;
-    const doctorEntries = plan.entries.filter(
-      (e) => e.doctorNormalized.toLowerCase() === doctorNorm.toLowerCase()
-    );
-
-    const clonedEntries = plan.entries.map((e) => ({ ...e }));
-
-    if (doctorEntries.length >= 2) {
-      // Modify the first shift code & remove the second shift for this doctor
-      const firstTarget = doctorEntries[0];
-      const secondTarget = doctorEntries[1];
-
-      const idx1 = clonedEntries.findIndex(
-        (e) =>
-          e.date === firstTarget.date &&
-          e.doctorNormalized === firstTarget.doctorNormalized &&
-          e.code === firstTarget.code
-      );
-      if (idx1 >= 0) {
-        if (plan.department === 'intensiv') {
-          clonedEntries[idx1].code =
-            clonedEntries[idx1].code === 'Sost' ? 'Nost' : 'Sost';
-        } else if (plan.department === 'kardiologie_dienst') {
-          clonedEntries[idx1].code =
-            clonedEntries[idx1].code === 'Hausdienst'
-              ? 'Visite'
-              : 'Hausdienst';
-        } else {
-          clonedEntries[idx1].code =
-            clonedEntries[idx1].code === 'CPU' ? 'HKL' : 'CPU';
-        }
-      }
-
-      const idx2 = clonedEntries.findIndex(
-        (e) =>
-          e.date === secondTarget.date &&
-          e.doctorNormalized === secondTarget.doctorNormalized &&
-          e.code === secondTarget.code
-      );
-      if (idx2 >= 0) {
-        clonedEntries.splice(idx2, 1);
-      }
-    } else {
-      // Add a new shift on day 15 if the doctor had fewer than 2 entries in this plan
-      const mm = String(plan.month).padStart(2, '0');
-      clonedEntries.push({
-        date: `${plan.year}-${mm}-15`,
-        doctorRaw: doctorNorm,
-        doctorNormalized: doctorNorm,
-        code:
-          plan.department === 'intensiv'
-            ? 'Nost'
-            : plan.department === 'kardiologie_dienst'
-            ? 'Hausdienst'
-            : 'CPU',
-      });
-    }
-
-    const preview: ParsedSchedulePreview = {
-      department: plan.department,
-      departmentLabel: plan.departmentLabel,
-      year: plan.year,
-      month: plan.month,
-      monthLabel: plan.monthLabel,
-      fileName: `${plan.fileName.replace(/\.pdf$/i, '')}_Update_v${
-        plan.version + 1
-      }.pdf`,
-      sourceFormat: plan.sourceFormat,
-      doctors: Array.from(
-        new Set(clonedEntries.map((e) => e.doctorNormalized))
-      ).sort((a, b) => a.localeCompare(b, 'de')),
-      entries: clonedEntries,
-    };
-
-    try {
-      await handleCommitPreview(preview);
-      setActiveTab('changes');
-    } catch (err) {
-      showToast(
-        err instanceof Error ? err.message : 'Simulation fehlgeschlagen.'
-      );
-    }
+    showToast('Demo-Pläne gelöscht');
   };
 
   const triggerIcsDownload = (
@@ -451,12 +326,7 @@ export default function App() {
       departmentFilter: dept,
     });
     if (mode === 'delta') {
-      list = list.filter(
-        (ev) =>
-          ev.status === 'CANCELLED' ||
-          ev.recentChange !== undefined ||
-          ev.sequence > 0
-      );
+      list = filterChangedEvents(list);
     }
 
     const icsContent = generateIcsContent(
@@ -479,140 +349,93 @@ export default function App() {
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
 
-    showToast(
-      `${link.download} (${list.length} Termine) wurde heruntergeladen.`
-    );
+    showToast(`${link.download} heruntergeladen`);
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex">
+    <div className="min-h-screen flex">
       <Sidebar
         activeTab={activeTab}
-        onSelectTab={setActiveTab}
-        changesCount={changesForDoctorCount}
-        plansCount={store.plans.length}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
       />
 
-      <div className="flex-1 min-w-0 flex flex-col">
-        {/* Top Bar Contract: Breadcrumb Left — Colleague Identity & Primary CTA Right */}
-        <header className="h-16 bg-white border-b border-slate-200 px-3 sm:px-8 flex items-center justify-between gap-2 sm:gap-4 sticky top-0 z-30">
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="Menü öffnen"
-              className="lg:hidden p-2 -ml-1 text-slate-600 hover:text-slate-900 rounded-md shrink-0"
-            >
-              <Menu className="w-5 h-5" />
-            </button>
-            <div className="flex items-center gap-2 text-sm min-w-0">
-              <span className="hidden sm:inline text-slate-400 whitespace-nowrap">
-                KlinikPlan
-              </span>
-              <span className="hidden sm:inline text-slate-300" aria-hidden="true">
-                /
-              </span>
-              <h1 className="font-display font-semibold text-slate-900 whitespace-nowrap truncate">
-                {TAB_TITLES[activeTab]}
+      <div className="flex-1 min-w-0">
+        <header className="sticky top-0 z-30 bg-slate-50">
+          <div className="max-w-6xl mx-auto h-16 px-4 sm:px-8 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-1 min-w-0">
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                aria-label="Navigation öffnen"
+                className={`lg:hidden -ml-2 ${iconButton}`}
+              >
+                <Menu className="w-5 h-5" />
+              </button>
+              <h1 className="font-display font-semibold truncate">
+                {TAB_LABELS[activeTab]}
               </h1>
             </div>
-          </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            {/* Identity selector so any colleague can use the tool */}
-            <div className="flex items-center gap-2">
-              <UserCheck
-                className="w-4 h-4 text-teal-700 hidden sm:block shrink-0"
-                aria-hidden="true"
-              />
-              <label htmlFor="doctor-identity-select" className="sr-only">
-                Aktive Person auswählen
-              </label>
-              <select
-                id="doctor-identity-select"
-                value={store.selectedDoctor}
-                onChange={(e) => handleSelectDoctor(e.target.value)}
-                className="px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-medium bg-slate-50 border border-slate-200 rounded-lg text-slate-900 hover:border-slate-300 max-w-[115px] sm:max-w-[170px] truncate"
-              >
-                {!knownDoctors.includes(store.selectedDoctor) && (
-                  <option value={store.selectedDoctor}>
-                    {store.selectedDoctor}
-                  </option>
-                )}
-                {knownDoctors.map((doc) => (
-                  <option key={doc} value={doc}>
-                    {doc}
-                  </option>
-                ))}
-              </select>
+            <div className="flex items-center gap-3 shrink-0">
+              {/* Shift times apply to everyone, so the person has no effect there */}
+              {activeTab !== 'settings' && (
+                <div className="flex items-center gap-2">
+                  <label
+                    htmlFor="doctor-select"
+                    className="sr-only sm:not-sr-only text-sm text-slate-600"
+                  >
+                    Dienste von
+                  </label>
+                  <select
+                    id="doctor-select"
+                    value={store.selectedDoctor}
+                    onChange={(e) => handleSelectDoctor(e.target.value)}
+                    className={`max-w-36 sm:max-w-52 font-medium ${fieldInput}`}
+                  >
+                    {!knownDoctors.includes(store.selectedDoctor) && (
+                      <option value={store.selectedDoctor}>
+                        {store.selectedDoctor}
+                      </option>
+                    )}
+                    {knownDoctors.map((doc) => (
+                      <option key={doc} value={doc}>
+                        {doc}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              {activeTab === 'calendar' && doctorEvents.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => triggerIcsDownload('full')}
+                  aria-label="Kalenderdatei herunterladen"
+                  className={`${primaryButton} max-sm:w-9 max-sm:px-0`}
+                >
+                  <Download className="w-4 h-4" />
+                  <span className="max-sm:hidden">
+                    Kalenderdatei herunterladen
+                  </span>
+                </button>
+              )}
             </div>
-
-            <button
-              type="button"
-              onClick={() => triggerIcsDownload('full', 'all')}
-              className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 text-xs font-medium rounded-lg bg-teal-700 text-white hover:bg-teal-800 transition-colors whitespace-nowrap shrink-0"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">ICS herunterladen</span>
-              <span className="sm:hidden">.ics</span>
-            </button>
           </div>
         </header>
 
-        {/* Inline Notification Banner */}
-        {toastMessage && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="bg-teal-800 text-white text-xs font-medium px-4 sm:px-8 py-2.5 flex items-center justify-between"
-          >
-            <span>{toastMessage}</span>
-            <button
-              type="button"
-              onClick={() => setToastMessage(null)}
-              className="text-teal-200 hover:text-white ml-4 text-xs underline"
-            >
-              Schließen
-            </button>
-          </div>
-        )}
-
-        {/* Main Viewport */}
-        <main className="flex-1 p-4 sm:p-8 max-w-6xl w-full mx-auto">
+        <main className="max-w-6xl mx-auto px-4 sm:px-8 pt-2 pb-8">
           {isLoading ? (
-            <div className="space-y-4" aria-busy="true">
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                {[1, 2, 3, 4].map((i) => (
-                  <div
-                    key={i}
-                    className="h-28 bg-white border border-slate-200 rounded-xl animate-pulse"
-                  />
-                ))}
-              </div>
-              <div className="h-96 bg-white border border-slate-200 rounded-xl animate-pulse" />
+            <div className="space-y-4 animate-pulse" aria-busy="true">
+              <div className="h-9 w-52 bg-slate-200/70 rounded-lg" />
+              <div className={`h-[34rem] ${card}`} />
             </div>
           ) : (
             <>
               {activeTab === 'calendar' && (
                 <CalendarDashboard
                   selectedDoctor={store.selectedDoctor}
-                  events={resolvedEvents}
+                  events={doctorEvents}
                   plans={store.plans}
-                  changesForDoctorCount={changesForDoctorCount}
-                  activeYear={activeYear}
-                  activeMonth={activeMonth}
-                  onChangeMonth={(y, m) => {
-                    setActiveYear(y);
-                    setActiveMonth(m);
-                  }}
-                  departmentFilter={departmentFilter}
-                  onChangeDepartmentFilter={setDepartmentFilter}
-                  onDownloadIcs={(mode) =>
-                    triggerIcsDownload(mode, departmentFilter)
-                  }
-                  onNavigateImport={() => setActiveTab('import')}
                 />
               )}
 
@@ -620,7 +443,6 @@ export default function App() {
                 <PlanImportView
                   selectedDoctor={store.selectedDoctor}
                   plans={store.plans}
-                  attachedSamples={attachedSamples}
                   hasBackend={hasBackend}
                   uidSequences={store.uidSequences}
                   cancelledEvents={store.cancelledEvents}
@@ -628,7 +450,6 @@ export default function App() {
                   onCommitPreview={handleCommitPreview}
                   onDeletePlan={handleDeletePlan}
                   onClearDemoPlans={handleClearDemoPlans}
-                  onSimulateUpdate={handleSimulateUpdate}
                 />
               )}
 
@@ -636,18 +457,17 @@ export default function App() {
                 <ChangeLogView
                   selectedDoctor={store.selectedDoctor}
                   changes={store.changes}
-                  onDownloadDeltaIcs={() => triggerIcsDownload('delta', 'all')}
-                  onNavigateImport={() => setActiveTab('import')}
+                  onDownloadChanges={() => triggerIcsDownload('delta')}
                 />
               )}
 
               {activeTab === 'export' && (
                 <IcsExportView
                   selectedDoctor={store.selectedDoctor}
-                  events={allDoctorEvents}
-                  settings={store.settings}
+                  events={doctorEvents}
+                  plans={store.plans}
                   hasBackend={hasBackend}
-                  onTriggerDownload={triggerIcsDownload}
+                  onDownload={triggerIcsDownload}
                 />
               )}
 
@@ -661,6 +481,23 @@ export default function App() {
           )}
         </main>
       </div>
+
+      {toastMessage && (
+        <div
+          role="status"
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 max-w-[calc(100vw-2rem)] flex items-center gap-3 pl-4 pr-2 py-2 text-sm bg-slate-900 text-white rounded-lg"
+        >
+          {toastMessage}
+          <button
+            type="button"
+            onClick={() => setToastMessage(null)}
+            aria-label="Meldung schließen"
+            className="p-1 rounded-md text-slate-300 hover:text-white"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

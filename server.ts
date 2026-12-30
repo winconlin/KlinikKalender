@@ -12,12 +12,10 @@ import {
   ParsedSchedulePreview,
   SchedulePlan,
 } from './src/types/schedule';
-import {
-  ATTACHED_SAMPLE_FILES,
-  createInitialStoreState,
-} from './src/data/seedPlans';
+import { createInitialStoreState } from './src/data/seedPlans';
 import {
   diffSchedulePlans,
+  filterChangedEvents,
   generateIcsContent,
   getAllKnownDoctors,
   normalizeDoctorName,
@@ -84,10 +82,7 @@ async function startServer() {
 
   // --- API: Full application state ---
   app.get('/api/state', (_req, res) => {
-    res.json({
-      state: store,
-      attachedSamples: ATTACHED_SAMPLE_FILES,
-    });
+    res.json({ state: store });
   });
 
   // --- API: Update active doctor identity ---
@@ -138,99 +133,10 @@ async function startServer() {
           : undefined
       );
 
-      // Compute diff preview against existing plan for same department + year + month
-      const existingPlan = store.plans.find(
-        (p) =>
-          p.department === preview.department &&
-          p.year === preview.year &&
-          p.month === preview.month
-      );
-      const nextVersion = existingPlan ? existingPlan.version + 1 : 1;
-      const tempPlan: SchedulePlan = {
-        ...preview,
-        id: `preview-${Date.now()}`,
-        version: nextVersion,
-        importedAt: new Date().toISOString(),
-      };
-      const diffPreview = diffSchedulePlans(
-        existingPlan,
-        tempPlan,
-        store.uidSequences,
-        store.cancelledEvents,
-        store.settings.shiftRules
-      );
-
-      res.json({
-        preview,
-        existingVersion: existingPlan?.version ?? 0,
-        nextVersion,
-        diffSummary: diffPreview.summaryCounts,
-        detectedChanges: diffPreview.changes,
-      });
+      res.json({ preview });
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'Fehler beim Auslesen der Datei.';
-      res.status(500).json({ error: message });
-    }
-  });
-
-  // --- API: Parse one of the attached sample PDFs live ---
-  app.post('/api/parse-sample', async (req, res) => {
-    try {
-      const sampleId = String(req.body?.sampleId ?? '');
-      const sample = ATTACHED_SAMPLE_FILES.find((s) => s.id === sampleId);
-      if (!sample) {
-        res.status(404).json({ error: 'Beispielplan nicht gefunden.' });
-        return;
-      }
-      const absPath = path.resolve(
-        process.cwd(),
-        'public',
-        sample.publicPath.replace(/^\.?\//, '')
-      );
-      if (!fs.existsSync(absPath)) {
-        res.status(404).json({ error: 'PDF-Datei auf dem Server nicht gefunden.' });
-        return;
-      }
-      const buffer = fs.readFileSync(absPath);
-      const preview = await parseUploadedSchedule(
-        buffer,
-        sample.fileName,
-        'application/pdf',
-        sample.department
-      );
-
-      const existingPlan = store.plans.find(
-        (p) =>
-          p.department === preview.department &&
-          p.year === preview.year &&
-          p.month === preview.month
-      );
-      const nextVersion = existingPlan ? existingPlan.version + 1 : 1;
-      const tempPlan: SchedulePlan = {
-        ...preview,
-        id: `preview-${Date.now()}`,
-        version: nextVersion,
-        importedAt: new Date().toISOString(),
-      };
-      const diffPreview = diffSchedulePlans(
-        existingPlan,
-        tempPlan,
-        store.uidSequences,
-        store.cancelledEvents,
-        store.settings.shiftRules
-      );
-
-      res.json({
-        preview,
-        existingVersion: existingPlan?.version ?? 0,
-        nextVersion,
-        diffSummary: diffPreview.summaryCounts,
-        detectedChanges: diffPreview.changes,
-      });
-    } catch (err) {
-      const message =
-        err instanceof Error ? err.message : 'Fehler beim Auslesen des Beispielplans.';
       res.status(500).json({ error: message });
     }
   });
@@ -358,9 +264,7 @@ async function startServer() {
     });
 
     if (mode === 'delta') {
-      events = events.filter(
-        (ev) => ev.status === 'CANCELLED' || ev.recentChange !== undefined || ev.sequence > 0
-      );
+      events = filterChangedEvents(events);
     }
 
     const icsText = generateIcsContent(events, store.settings, matchedDoctor);

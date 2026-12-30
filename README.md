@@ -33,7 +33,7 @@ Mit **KlinikPlan** wandeln Sie Krankenhaus-Dienstpläne (Intensivstation, Kardio
 
 - **Liest fast alle Dateiformate aus:** Farbige PDF-Dienstpläne, abfotografierte Pläne bzw. Screenshots (`.jpg`, `.png`, `.webp`), Word-Dateien (`.docx`) sowie Excel-/CSV-Tabellen (`.xlsx`, `.xls`, `.csv`).
 - **Für das ganze Team nutzbar:** Oben rechts wählt einfach jede Ärztin und jeder Arzt den eigenen Nachnamen aus — sofort werden nur die eigenen Dienste angezeigt und exportiert.
-- **Über-Mitternacht-Dienste richtig im Kalender:** Nachtdienste, Hausdienste und 24h-Dienste enden automatisch am Folgetag (`+1T`) und werden korrekt über zwei Kalendertage eingetragen.
+- **Über-Mitternacht-Dienste richtig im Kalender:** Nachtdienste, Hausdienste und 24h-Dienste enden automatisch am Folgetag (`+1 Tag`) und werden korrekt über zwei Kalendertage eingetragen.
 - **Wochenend-Sonderzeiten:** Für Dienste, die samstags/sonntags früher beginnen (z. B. Hausdienst 08:00–08:30 Uhr statt werktags 16:00–08:30 Uhr), lassen sich eigene Wochenendzeiten speichern.
 - **Automatische Änderungserkennung:** Laden Sie eine neue Version desselben Monats hoch, erkennt KlinikPlan automatisch neue, geänderte und gestrichene Dienste — beim erneuten Import werden bestehende Kalendereinträge aktualisiert statt verdoppelt.
 
@@ -42,20 +42,20 @@ Mit **KlinikPlan** wandeln Sie Krankenhaus-Dienstpläne (Intensivstation, Kardio
 ## Schritt 1: Eigenen Dienstplan hochladen
 
 1. Öffnen Sie **https://winconlin.github.io/Klinikkalender/** im Browser (z. B. Chrome, Edge, Safari oder Firefox).
-2. Klicken Sie links im Menü auf **„Pläne & Import“**.
-3. *(Optional)* Beim ersten Start sind 3 erfundene Demo-Pläne geladen, damit Sie sehen, wie die App aussieht. Klicken Sie rechts über der Tabelle einfach auf **„Demo-Pläne entfernen“**, um nur mit Ihren eigenen Plänen zu arbeiten.
+2. Klicken Sie links im Menü auf **„Dienstpläne“**.
+3. *(Optional)* Beim ersten Start sind 3 erfundene Demo-Pläne geladen, damit Sie sehen, wie die App aussieht. Klicken Sie rechts über der Liste einfach auf **„Demo-Pläne löschen“**, um nur mit Ihren eigenen Plänen zu arbeiten.
 4. Ziehen Sie Ihre Dienstplan-Datei (z. B. PDF oder Foto) in das gestrichelte Feld **oder** klicken Sie auf den grünen Button **„Datei auswählen“**.
-5. Oben rechts neben dem Feld können Sie bei Bedarf den **Plantyp** vorgeben (normalerweise reicht **„Automatisch erkennen“**):
-   - *Intensivstation (ITS)*
-   - *Kardiologie Dienstplan (MED I)* (Spalten Hausdienst / Hintergrund / Visite)
-   - *Kardiologie Stationsbesetzung (MED I)* (Wochenplan nach Kalenderwochen)
+5. Unter dem Button können Sie bei Bedarf die **Abteilung** vorgeben (normalerweise reicht **„Automatisch erkennen“**):
+   - *ITS* (Intensivstation)
+   - *MED I Dienst* (Kardiologie-Dienstplan mit den Spalten Hausdienst / Hintergrund / Visite)
+   - *MED I Station* (Kardiologie-Stationsbesetzung, Wochenplan nach Kalenderwochen)
 
 ![Pläne hochladen und verwalten](docs/images/02-plan-import.png)
 
-6. Nach wenigen Sekunden erscheint unterhalb eine **Vorschau aller erkannten Dienste**.
+6. Nach wenigen Sekunden erscheint eine **Vorschau Ihrer erkannten Dienste**. Mit **„Alle Personen“** sehen Sie den ganzen Plan.
    - Prüfen Sie kurz Ihre erkannten Tage.
    - Falsche Zeilen können Sie mit dem kleinen Papierkorb-Symbol löschen.
-7. Klicken Sie auf **„Plan speichern & Kalender aktualisieren“**. Fertig!
+7. Klicken Sie auf **„Dienstplan speichern“**. Fertig!
 
 > **Tipp:** Sie können mehrere Pläne gleichzeitig laden — z. B. den **Stationsbesetzungsplan** UND den **Dienstplan** desselben Monats. KlinikPlan führt beide automatisch in einem gemeinsamen Kalender zusammen.
 
@@ -66,16 +66,17 @@ Mit **KlinikPlan** wandeln Sie Krankenhaus-Dienstpläne (Intensivstation, Kardio
 1. Klicken Sie oben rechts auf das **Namens-Auswahlfeld** (im Beispielbild steht dort „Mustermann“).
 2. Wählen Sie **Ihren eigenen Nachnamen** aus der Liste aus.
    - Ihre Auswahl bleibt im Browser dauerhaft gespeichert — beim nächsten Besuch ist Ihr Name bereits vorausgewählt.
-3. Klicken Sie links im Menü auf **„Kalender & Dienste“**.
+3. Klicken Sie links im Menü auf **„Kalender“**.
 
 ![Monatskalender mit persönlichen Diensten](docs/images/01-kalender-uebersicht.png)
 
-Hier sehen Sie auf einen Blick:
-- **Oben:** Anzahl Ihrer Dienste im Monat, geplante Gesamtstunden, Anzahl der Nacht-/24h-Dienste und erkannte Planänderungen.
-- **Monatsleiste:** Wechseln Sie mit den Pfeilen `<` und `>` oder den Monats-Buttons zwischen den geladenen Monaten.
+So finden Sie sich zurecht:
+- **Monat:** Wechseln Sie mit den Pfeilen `<` und `>` oder über die Monatsauswahl.
 - **Abteilungsfilter:** Zeigen Sie *Alle*, nur *ITS*, nur *MED I Dienst* oder nur *MED I Station* an.
-- **Ansicht:** Auf dem PC sehen Sie die Monatsübersicht (*Monat*), auf dem Handy oder per Klick auf *Liste* eine übersichtliche Tagesliste.
-- **Hinweis `+1T`:** Das kleine blaue **`+1T`** bedeutet, dass dieser Dienst über Mitternacht bis zum nächsten Morgen geht.
+- **Ansicht:** *Monat* zeigt die Monatsübersicht, *Liste* alle Dienste untereinander mit den Gesamtstunden. Auf dem Handy ist die Liste voreingestellt.
+- **Farben:** Türkis sind Tagdienste, Violett sind Dienste über Mitternacht, Grau ist Urlaub oder Frei, Rot sind entfallene Dienste.
+- **`+1 Tag`** bedeutet, dass der Dienst erst am nächsten Tag endet.
+- **Einzelner Dienst:** Klicken Sie auf einen Dienst, um Details zu sehen oder nur diesen Dienst in Google Kalender oder Outlook einzutragen.
 
 ---
 
@@ -84,18 +85,19 @@ Hier sehen Sie auf einen Blick:
 Falls die voreingestellten Uhrzeiten in Ihrer Klinik abweichen, können Sie jede einzelne Dienstart dauerhaft nach Ihren Wünschen einstellen:
 
 1. Klicken Sie links im Menü auf **„Dienstzeiten“**.
-2. Wählen Sie oben den Reiter der gewünschten Abteilung (*Intensivstation (ITS)*, *Kardiologie Dienstplan* oder *Kardiologie Station*).
-3. Passen Sie für jedes Dienstkürzel an:
-   - **Bezeichnung:** Wie der Termin später in Ihrem Kalender heißen soll (z. B. *Frühdienst Ost*, *Hausdienst MED I*).
-   - **Start- & Endzeit:** Uhrzeit von wann bis wann der Dienst geht.
-   - **Ganztägig:** Haken setzen für Urlaub (`U`) oder Fortbildung (`FB`).
-   - **Mond-Symbol `+1T` (Über Mitternacht):** Haken setzen, wenn der Dienst am nächsten Tag endet (z. B. `20:00` bis `08:30` am Folgetag). Die Stundenzahl rechts wird automatisch berechnet.
-   - **Haken `.ics`:** Nur Dienste mit diesem Haken landen in Ihrer Kalenderdatei (z. B. können Sie *Wochenfrei `WF`* einfach deaktiviert lassen).
-   - **Sa/So abweichende Zeiten:** Haken setzen, wenn ein Dienst am Wochenende anders startet (z. B. Hausdienst samstags/sonntags ab `08:00` statt `16:00`).
+2. Wählen Sie oben die Abteilung (*ITS*, *MED I Dienst* oder *MED I Station*).
+3. Klicken Sie auf eine Dienstart, um sie zu bearbeiten:
+   - **Bezeichnung im Kalender:** Wie der Termin später in Ihrem Kalender heißen soll (z. B. *Frühdienst Ost*, *Hausdienst MED I*).
    - **Ort & Erinnerung:** Z. B. `60` Minuten vor Dienstbeginn eine Erinnerung auf dem Handy.
-4. Ganz wichtig: Klicken Sie oben rechts auf den grünen Button **„Einstellungen speichern“**.
+   - **Zeit:** Uhrzeit von wann bis wann der Dienst geht. Die Stundenzahl wird automatisch berechnet.
+   - **+1 Tag:** Haken setzen, wenn der Dienst am nächsten Tag endet (z. B. `20:00` bis `08:30` am Folgetag).
+   - **Ganztägig:** Haken setzen für Urlaub (`U`) oder Fortbildung (`FB`).
+   - **Andere Zeiten am:** Haken bei Freitag, Samstag oder Sonntag setzen, wenn der Dienst an diesem Tag anders beginnt oder endet.
+   - **In den Kalender übernehmen:** Nur Dienste mit diesem Haken landen in Ihrer Kalenderdatei (z. B. können Sie *Wahlfrei `WF`* einfach deaktiviert lassen).
+4. Fehlt ein Kürzel aus Ihrem Plan, klicken Sie auf **„Dienstart hinzufügen“**.
+5. Ganz wichtig: Klicken Sie unten rechts auf den grünen Button **„Dienstzeiten speichern“**. Er erscheint, sobald Sie etwas geändert haben.
 
-![Persistierende Dienstzeiten und Über-Mitternacht-Einstellungen](docs/images/05-dienstzeiten.png)
+![Dienstzeiten bearbeiten](docs/images/05-dienstzeiten.png)
 
 > **Gut zu wissen:** Ihre angepassten Zeiten werden dauerhaft in Ihrem Browser gespeichert und beim nächsten Dienstplan-Import automatisch wieder verwendet.
 
@@ -105,12 +107,11 @@ Falls die voreingestellten Uhrzeiten in Ihrer Klinik abweichen, können Sie jede
 
 Sobald Ihre Dienste im Kalender stimmen, erstellen Sie mit einem Klick die Kalenderdatei:
 
-1. Klicken Sie entweder **oben rechts** auf den grünen Button **„ICS herunterladen“**  
-   **oder** öffnen Sie links im Menü **„ICS / iCal Export“** für weitere Optionen (z. B. nur eine bestimmte Abteilung oder nur Änderungen exportieren).
-2. Klicken Sie auf **„Kalenderdatei (.ics) herunterladen“**.
+1. Öffnen Sie links im Menü **„Kalender“** oder **„Export“**. Unter „Export“ können Sie auch nur eine bestimmte Abteilung oder nur Änderungen herunterladen.
+2. Klicken Sie auf den grünen Button **„Kalenderdatei herunterladen“**.
 3. Auf Ihrem Gerät wird nun eine Datei namens `KlinikPlan_IhrName.ics` gespeichert.
 
-![ICS / iCal Export Ansicht](docs/images/04-ics-export.png)
+![Kalenderdatei exportieren](docs/images/04-ics-export.png)
 
 So bekommen Sie diese Datei in Ihren Kalender:
 
@@ -151,17 +152,17 @@ So bekommen Sie diese Datei in Ihren Kalender:
 
 Im Klinikalltag werden Dienstpläne häufig nachträglich geändert (Diensttausch, Krankheit, neue Version). KlinikPlan erledigt das automatisch für Sie:
 
-1. Gehen Sie links auf **„Pläne & Import“** und laden Sie einfach die **neue Version desselben Monats** hoch (z. B. das geänderte PDF).
+1. Gehen Sie links auf **„Dienstpläne“** und laden Sie einfach die **neue Version desselben Monats** hoch (z. B. das geänderte PDF).
 2. KlinikPlan vergleicht die neue Version automatisch mit der vorherigen und zeigt Ihnen sofort an, was sich geändert hat:
    - **Neu hinzugefügt** (grün)
    - **Geändert** (z. B. Frühdienst → Spätdienst)
-   - **Entfallen / Storno** (rot durchgestrichen)
-3. Klicken Sie auf **„Plan speichern & Kalender aktualisieren“**.
-4. Im Menüpunkt **„Änderungsprotokoll“** sehen Sie alle Änderungen übersichtlich aufgelistet:
+   - **Entfallen** (rot, der Dienst ist durchgestrichen)
+3. Klicken Sie auf **„Dienstplan speichern“**.
+4. Im Menüpunkt **„Änderungen“** sehen Sie alle Änderungen übersichtlich aufgelistet:
 
-![Automatische Änderungserkennung und Delta-ICS](docs/images/03-aenderungen.png)
+![Erkannte Änderungen](docs/images/03-aenderungen.png)
 
-5. Klicken Sie auf **„Änderungen als Delta-.ics laden“** (oder laden Sie erneut die vollständige `.ics`-Datei herunter).
+5. Klicken Sie auf **„Änderungen herunterladen“** (oder laden Sie erneut die vollständige `.ics`-Datei herunter).
 6. Importieren Sie diese Datei einfach **in denselben Kalender wie vorher**:
    - Jeder Termin hat eine feste, eindeutige Kennung (`UID`) und eine erhöhte Versionsnummer (`SEQUENCE`).
    - Outlook, Apple Kalender und Google Kalender **aktualisieren** dadurch die geänderten Dienste automatisch und **streichen** entfallene Dienste (`STATUS:CANCELLED`), **ohne doppelte Einträge anzulegen**.
@@ -186,7 +187,7 @@ Ja, solange Sie denselben Browser auf demselben Gerät verwenden und die Browser
 Ja! Tippen Sie auf dem iPhone in Safari auf das *Teilen-Symbol → „Zum Home-Bildschirm“* (oder auf Android in Chrome auf das *Menü ⋮ → „Zum Startbildschirm hinzufügen“*).
 
 **Warum sehe ich nach dem ersten Öffnen Namen wie „Mustermann“ oder „Beispiel“?**  
-Das sind frei erfundene Demo-Daten zum Ausprobieren, damit im öffentlichen Repository keine echten Daten Ihrer Klinik stehen. Unter **Pläne & Import → „Demo-Pläne entfernen“** können Sie sie mit einem Klick löschen.
+Das sind frei erfundene Demo-Daten zum Ausprobieren, damit im öffentlichen Repository keine echten Daten Ihrer Klinik stehen. Unter **Dienstpläne → „Demo-Pläne löschen“** können Sie sie mit einem Klick löschen.
 
 ---
 

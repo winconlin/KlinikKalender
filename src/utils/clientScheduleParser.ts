@@ -776,7 +776,7 @@ export function parsePositionedPdfItems(
   const warnings: string[] = [];
   if (entries.length === 0) {
     warnings.push(
-      'Es konnten automatisch keine Einträge im lokalen PDF-Text gefunden werden (z. B. reiner Bild-Scan). Bitte ggf. als Bild/Screenshot hochladen.'
+      'In dieser PDF-Datei wurden keine Dienste erkannt. Falls es ein Scan ist, laden Sie den Plan als Foto oder Screenshot hoch.'
     );
   }
 
@@ -876,7 +876,7 @@ export function parsePlainScheduleText(
   const warnings: string[] = [];
   if (entries.length === 0) {
     warnings.push(
-      'Im Browser-Offline-Modus konnten aus dieser Bild-/Textstruktur keine eindeutigen Tabellenzeilen gelesen werden. Tipp: Original-PDF oder Excel/CSV verwenden oder lokal mit KI-Backend starten.'
+      'In dieser Datei wurden keine Dienste erkannt. Laden Sie nach Möglichkeit die Originaldatei als PDF oder Excel hoch.'
     );
   }
 
@@ -1044,6 +1044,6 @@ export async function parseFileInBrowser(
   }
 
   throw new Error(
-    `Dateiformat "${fileName}" wird nicht unterstützt. Bitte PDF, JPG/PNG, DOCX, XLSX oder CSV wählen.`
+    `„${fileName}“ kann nicht gelesen werden. Möglich sind PDF, Foto (JPG, PNG, WEBP), Word (DOCX), Excel (XLSX, XLS) und CSV.`
   );
 }

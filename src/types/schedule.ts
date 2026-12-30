@@ -36,7 +36,6 @@ export interface ShiftRule {
   dayOverrides?: Partial<Record<DayOverrideKey, WeekendTimeOverride>>;
   includeInCalendar: boolean;
   reminderMinutes: number; // 0 = no reminder
-  colorHex: string;
   location: string;
   notes?: string;
 }
@@ -114,7 +113,6 @@ export interface CalendarEvent {
   description: string;
   location: string;
   category: ShiftCategory;
-  colorHex: string;
   date: string; // YYYY-MM-DD (shift start date)
   endDate: string; // YYYY-MM-DD (shift end date; next day if spansMidnight)
   startTime: string; // HH:MM
@@ -159,15 +157,4 @@ export interface ParsedSchedulePreview {
   doctors: string[];
   entries: RawShiftEntry[];
   warnings?: string[];
-}
-
-export interface AttachedSampleFile {
-  id: string;
-  title: string;
-  fileName: string;
-  publicPath: string;
-  department: DepartmentType;
-  departmentLabel: string;
-  periodLabel: string;
-  alreadySeeded: boolean;
 }

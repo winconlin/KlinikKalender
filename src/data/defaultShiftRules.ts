@@ -1,4 +1,9 @@
-import { AppSettings, DepartmentType, ShiftRule } from '../types/schedule';
+import {
+  AppSettings,
+  DepartmentType,
+  SchedulePlan,
+  ShiftRule,
+} from '../types/schedule';
 
 export const DEPARTMENT_LABELS: Record<DepartmentType, string> = {
   intensiv: 'Intensivstation (ITS)',
@@ -11,6 +16,19 @@ export const DEPARTMENT_SHORT_LABELS: Record<DepartmentType, string> = {
   kardiologie_dienst: 'MED I Dienst',
   kardiologie_station: 'MED I Station',
 };
+
+/** Filter options for the departments that have at least one saved plan. */
+export function getDepartmentOptions(
+  plans: SchedulePlan[]
+): Array<readonly [DepartmentType | 'all', string]> {
+  const loaded = (
+    Object.keys(DEPARTMENT_SHORT_LABELS) as DepartmentType[]
+  ).filter((dept) => plans.some((p) => p.department === dept));
+  return [
+    ['all', 'Alle'],
+    ...loaded.map((dept) => [dept, DEPARTMENT_SHORT_LABELS[dept]] as const),
+  ];
+}
 
 export const MONTH_NAMES_DE = [
   'Januar',
@@ -41,7 +59,6 @@ export const DEFAULT_SHIFT_RULES: ShiftRule[] = [
     allDay: false,
     includeInCalendar: true,
     reminderMinutes: 60,
-    colorHex: '#BE185D',
     location: 'Internistische Intensivstation (Rufbereitschaft)',
     notes: '24h Hintergrunddienst über Mitternacht (07:00–07:00 +1T)',
   },
@@ -57,7 +74,6 @@ export const DEFAULT_SHIFT_RULES: ShiftRule[] = [
     allDay: false,
     includeInCalendar: true,
     reminderMinutes: 60,
-    colorHex: '#166534',
     location: 'Internistische Intensivstation',
   },
   {
@@ -72,7 +88,6 @@ export const DEFAULT_SHIFT_RULES: ShiftRule[] = [
     allDay: false,
     includeInCalendar: true,
     reminderMinutes: 60,
-    colorHex: '#DC2626',
     location: 'Internistische Intensivstation',
   },
   {
@@ -87,7 +102,6 @@ export const DEFAULT_SHIFT_RULES: ShiftRule[] = [
     allDay: false,
     includeInCalendar: true,
     reminderMinutes: 60,
-    colorHex: '#0284C7',
     location: 'Internistische Intensivstation',
   },
   {
@@ -102,7 +116,6 @@ export const DEFAULT_SHIFT_RULES: ShiftRule[] = [
     allDay: false,
     includeInCalendar: true,
     reminderMinutes: 60,
-    colorHex: '#15803D',
     location: 'Internistische Intensivstation (Ost)',
     notes: 'Regulärer Frühdienst Bereich Ost',
   },
@@ -118,7 +131,6 @@ export const DEFAULT_SHIFT_RULES: ShiftRule[] = [
     allDay: false,
     includeInCalendar: true,
     reminderMinutes: 60,
-    colorHex: '#15803D',
     location: 'Internistische Intensivstation (West)',
     notes: 'Regulärer Frühdienst Bereich West',
   },
@@ -134,7 +146,6 @@ export const DEFAULT_SHIFT_RULES: ShiftRule[] = [
     allDay: false,
     includeInCalendar: true,
     reminderMinutes: 60,
-    colorHex: '#0369A1',
     location: 'Internistische Intensivstation (Ost)',
   },
   {
@@ -149,7 +160,6 @@ export const DEFAULT_SHIFT_RULES: ShiftRule[] = [
     allDay: false,
     includeInCalendar: true,
     reminderMinutes: 60,
-    colorHex: '#0369A1',
     location: 'Internistische Intensivstation (West)',
   },
   {
@@ -164,7 +174,6 @@ export const DEFAULT_SHIFT_RULES: ShiftRule[] = [
     allDay: false,
     includeInCalendar: true,
     reminderMinutes: 60,
-    colorHex: '#C2410C',
     location: 'Internistische Intensivstation',
   },
   {
@@ -179,7 +188,6 @@ export const DEFAULT_SHIFT_RULES: ShiftRule[] = [
     allDay: false,
     includeInCalendar: true,
     reminderMinutes: 90,
-    colorHex: '#1D4ED8',
     location: 'Internistische Intensivstation (Ost)',
     notes: 'Erstreckt sich über Mitternacht bis zum Folgetag',
   },
@@ -195,7 +203,6 @@ export const DEFAULT_SHIFT_RULES: ShiftRule[] = [
     allDay: false,
     includeInCalendar: true,
     reminderMinutes: 90,
-    colorHex: '#1D4ED8',
     location: 'Internistische Intensivstation (West)',
     notes: 'Erstreckt sich über Mitternacht bis zum Folgetag',
   },
@@ -211,7 +218,6 @@ export const DEFAULT_SHIFT_RULES: ShiftRule[] = [
     allDay: true,
     includeInCalendar: true,
     reminderMinutes: 0,
-    colorHex: '#DC2626',
     location: 'Notarztdienst',
   },
   {
@@ -226,7 +232,6 @@ export const DEFAULT_SHIFT_RULES: ShiftRule[] = [
     allDay: true,
     includeInCalendar: true,
     reminderMinutes: 0,
-    colorHex: '#0369A1',
     location: 'Fortbildung',
   },
   {
@@ -241,7 +246,6 @@ export const DEFAULT_SHIFT_RULES: ShiftRule[] = [
     allDay: true,
     includeInCalendar: true,
     reminderMinutes: 0,
-    colorHex: '#64748B',
     location: '',
   },
   {
@@ -256,7 +260,6 @@ export const DEFAULT_SHIFT_RULES: ShiftRule[] = [
     allDay: true,
     includeInCalendar: true,
     reminderMinutes: 0,
-    colorHex: '#475569',
     location: 'Klinikum',
   },
   {
@@ -271,7 +274,6 @@ export const DEFAULT_SHIFT_RULES: ShiftRule[] = [
     allDay: true,
     includeInCalendar: false,
     reminderMinutes: 0,
-    colorHex: '#94A3B8',
     location: '',
   },
   {
@@ -286,7 +288,6 @@ export const DEFAULT_SHIFT_RULES: ShiftRule[] = [
     allDay: true,
     includeInCalendar: true,
     reminderMinutes: 0,
-    colorHex: '#64748B',
     location: '',
   },
   {
@@ -301,7 +302,6 @@ export const DEFAULT_SHIFT_RULES: ShiftRule[] = [
     allDay: true,
     includeInCalendar: true,
     reminderMinutes: 0,
-    colorHex: '#BE185D',
     location: 'Internistische Intensivstation',
   },
   {
@@ -316,7 +316,6 @@ export const DEFAULT_SHIFT_RULES: ShiftRule[] = [
     allDay: true,
     includeInCalendar: false,
     reminderMinutes: 0,
-    colorHex: '#94A3B8',
     location: '',
     notes: 'Standardmäßig nicht im Kalender — bei Bedarf aktivierbar',
   },
@@ -332,7 +331,6 @@ export const DEFAULT_SHIFT_RULES: ShiftRule[] = [
     allDay: true,
     includeInCalendar: true,
     reminderMinutes: 0,
-    colorHex: '#0369A1',
     location: 'Klinikum',
   },
   {
@@ -347,7 +345,6 @@ export const DEFAULT_SHIFT_RULES: ShiftRule[] = [
     allDay: true,
     includeInCalendar: true,
     reminderMinutes: 0,
-    colorHex: '#475569',
     location: '',
   },
   {
@@ -362,7 +359,6 @@ export const DEFAULT_SHIFT_RULES: ShiftRule[] = [
     allDay: true,
     includeInCalendar: true,
     reminderMinutes: 0,
-    colorHex: '#DC2626',
     location: '',
   },
 
@@ -399,8 +395,7 @@ export const DEFAULT_SHIFT_RULES: ShiftRule[] = [
     },
     includeInCalendar: true,
     reminderMinutes: 90,
-    colorHex: '#3730A3',
-    location: 'Kardiologie / MED I',
+    location: 'Kardiologie, MED I',
     notes: 'Mo–Do 15:00–08:00 (+1T), Fr 15:00–09:00 (+1T), Sa 09:00–08:30 (+1T), So 08:30–08:00 (+1T)',
   },
   {
@@ -435,8 +430,7 @@ export const DEFAULT_SHIFT_RULES: ShiftRule[] = [
     },
     includeInCalendar: true,
     reminderMinutes: 60,
-    colorHex: '#6D28D9',
-    location: 'Kardiologie / MED I (Rufbereitschaft)',
+    location: 'Kardiologie, MED I (Rufbereitschaft)',
     notes: 'Mo–Do 16:30–08:00 (+1T), Fr 16:30–09:00 (+1T), Sa 09:00–08:30 (+1T), So 08:30–08:00 (+1T)',
   },
   {
@@ -451,8 +445,7 @@ export const DEFAULT_SHIFT_RULES: ShiftRule[] = [
     allDay: false,
     includeInCalendar: true,
     reminderMinutes: 60,
-    colorHex: '#0F766E',
-    location: 'Kardiologie / MED I',
+    location: 'Kardiologie, MED I',
   },
 
   // --- Kardiologie MED I Stationsbesetzung (Mo–Fr 08:00–16:30) ---
@@ -468,8 +461,7 @@ export const DEFAULT_SHIFT_RULES: ShiftRule[] = [
     allDay: false,
     includeInCalendar: true,
     reminderMinutes: 30,
-    colorHex: '#0F766E',
-    location: 'MED I · Station 7-1',
+    location: 'MED I, Station 7-1',
   },
   {
     id: 'stat-5-1',
@@ -483,8 +475,7 @@ export const DEFAULT_SHIFT_RULES: ShiftRule[] = [
     allDay: false,
     includeInCalendar: true,
     reminderMinutes: 30,
-    colorHex: '#0F766E',
-    location: 'MED I · Station 5-1',
+    location: 'MED I, Station 5-1',
   },
   {
     id: 'stat-cpu',
@@ -498,8 +489,7 @@ export const DEFAULT_SHIFT_RULES: ShiftRule[] = [
     allDay: false,
     includeInCalendar: true,
     reminderMinutes: 30,
-    colorHex: '#0284C7',
-    location: 'MED I · CPU',
+    location: 'MED I, CPU',
   },
   {
     id: 'stat-hkl',
@@ -513,8 +503,7 @@ export const DEFAULT_SHIFT_RULES: ShiftRule[] = [
     allDay: false,
     includeInCalendar: true,
     reminderMinutes: 30,
-    colorHex: '#0369A1',
-    location: 'MED I · HKL',
+    location: 'MED I, HKL',
   },
   {
     id: 'stat-tk',
@@ -528,8 +517,7 @@ export const DEFAULT_SHIFT_RULES: ShiftRule[] = [
     allDay: false,
     includeInCalendar: true,
     reminderMinutes: 30,
-    colorHex: '#0D9488',
-    location: 'MED I · Tagesklinik / UKG',
+    location: 'MED I, Tagesklinik, UKG',
   },
   {
     id: 'stat-echo',
@@ -543,8 +531,7 @@ export const DEFAULT_SHIFT_RULES: ShiftRule[] = [
     allDay: false,
     includeInCalendar: true,
     reminderMinutes: 30,
-    colorHex: '#0D9488',
-    location: 'MED I · Echokardiographie',
+    location: 'MED I, Echokardiographie',
   },
   {
     id: 'stat-epu',
@@ -558,8 +545,7 @@ export const DEFAULT_SHIFT_RULES: ShiftRule[] = [
     allDay: false,
     includeInCalendar: true,
     reminderMinutes: 30,
-    colorHex: '#0369A1',
-    location: 'MED I · EPU',
+    location: 'MED I, EPU',
   },
   {
     id: 'stat-oa',
@@ -573,8 +559,7 @@ export const DEFAULT_SHIFT_RULES: ShiftRule[] = [
     allDay: false,
     includeInCalendar: true,
     reminderMinutes: 30,
-    colorHex: '#B45309',
-    location: 'MED I · Kardiologie',
+    location: 'MED I, Kardiologie',
   },
   {
     id: 'stat-dienst',
@@ -588,8 +573,7 @@ export const DEFAULT_SHIFT_RULES: ShiftRule[] = [
     allDay: true,
     includeInCalendar: false,
     reminderMinutes: 0,
-    colorHex: '#64748B',
-    location: 'MED I · Kardiologie',
+    location: 'MED I, Kardiologie',
     notes: 'Dienstärzte sind bereits im MED I Dienstplan mit exakten Uhrzeiten vermerkt',
   },
   {
@@ -604,7 +588,6 @@ export const DEFAULT_SHIFT_RULES: ShiftRule[] = [
     allDay: true,
     includeInCalendar: true,
     reminderMinutes: 0,
-    colorHex: '#64748B',
     location: '',
   },
 ];
