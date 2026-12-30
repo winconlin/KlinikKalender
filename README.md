@@ -8,7 +8,7 @@ Mit **KlinikPlan** wandeln Sie Krankenhaus-Dienstpläne (Intensivstation, Kardio
 
 > **Datenschutz-Garantie (100 % lokal auf Ihrem Gerät):**  
 > In diesem Repository sind **keine echten Dienstpläne und keine echten Namen** gespeichert — alle gezeigten Beispiele sind frei erfunden („Mustermann“).  
-> Wenn Sie Ihren eigenen Dienstplan (PDF, Foto, Word oder Excel) öffnen, wird die Datei **ausschließlich lokal in Ihrem eigenen Browser** ausgelesen und **niemals an einen fremden Server gesendet**. Auch Ihre Kollegen sehen Ihre hochgeladenen Dateien nicht.
+> Wenn Sie Ihren eigenen Dienstplan (PDF, Foto, Word oder Excel) öffnen, wird die Datei **ausschließlich lokal in Ihrem eigenen Browser** ausgelesen und **niemals an einen fremden Server gesendet**. Auch Ihre Kollegen sehen Ihre hochgeladenen Dateien nicht. Schriften und Texterkennung lädt die App nur von ihrer eigenen Adresse, nicht von Google oder anderen Anbietern.
 
 ---
 

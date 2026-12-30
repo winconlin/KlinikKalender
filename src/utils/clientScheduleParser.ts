@@ -958,8 +958,13 @@ export async function parseFileInBrowser(
 
   // Image files (JPG / PNG / WEBP) -> run German OCR directly in browser via Tesseract.js
   if (mime.startsWith('image/') || /\.(jpe?g|png|webp|bmp)$/.test(lower)) {
-    const { createWorker } = await import('tesseract.js');
-    const worker = await createWorker('deu');
+    const { createWorker, OEM } = await import('tesseract.js');
+    // Without these paths the files would come from a CDN, see vite.config.ts.
+    const worker = await createWorker('deu', OEM.LSTM_ONLY, {
+      workerPath: 'ocr/worker.min.js',
+      corePath: 'ocr',
+      langPath: 'ocr',
+    });
     try {
       const { data } = await worker.recognize(file);
       return parsePlainScheduleText(data.text, fileName, 'image', hintDepartment);
