@@ -21,13 +21,19 @@ function toIsoDate(year: number, month: number, day: number): string | null {
     : null;
 }
 
+/** Matches weekdays only, not names that start like one, such as Moser. */
+export const WEEKDAY =
+  '(?:Mo(?:ntag)?|Di(?:enstag)?|Mi(?:ttwoch)?|Do(?:nnerstag)?|Fr(?:eitag)?|Sa(?:mstag)?|So(?:nntag)?)\\b\\.?,?';
+const GERMAN_DATE = new RegExp(
+  `^(?:${WEEKDAY}\\s*)?(\\d{1,2})\\.\\s*(\\d{1,2})\\.\\s*(\\d{4}|\\d{2})$`,
+  'i',
+);
+
 /** Reads 2026-07-05, 05.07.2026 and 5.7.26, with or without a weekday in front. */
 export function parseDateText(text: string): string | null {
   const iso = text.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s].*)?$/);
   if (iso) return toIsoDate(Number(iso[1]), Number(iso[2]), Number(iso[3]));
-  const german = text.match(
-    /^(?:(?:Mo|Di|Mi|Do|Fr|Sa|So)[a-zä]*\.?,?\s*)?(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4}|\d{2})$/i,
-  );
+  const german = text.match(GERMAN_DATE);
   if (!german) return null;
   const year = Number(german[3]);
   return toIsoDate(

@@ -250,6 +250,32 @@ test('reads the MED I Station grid and keeps each area with its rows', () => {
   );
 });
 
+test('does not mistake a date note in the first Station row for the dates of the weeks', () => {
+  const weeks = ['Kalenderwoche', 'KW 28', 'KW 29', 'KW 30'];
+  const shifts: Value[][] = [
+    ['CPU', 'Moser (08.07.)', null, null],
+    ['HKL', null, 'Bergmann (ab 16.07.)', null],
+  ];
+  const expected = [
+    '2026-07-08 Moser CPU',
+    '2026-07-16 Bergmann HKL',
+    '2026-07-17 Bergmann HKL',
+  ];
+  const title = ['Stationsbesetzung MED I Juli 2026'];
+  for (const rows of [
+    [title, weeks, ...shifts],
+    [
+      title,
+      weeks,
+      ['', 'Mo 06.07. bis Fr 10.07.', '13.07. - 17.07.', '20.07.2026'],
+      ...shifts,
+    ],
+  ]) {
+    const preview = parseSpreadsheet(excelFile({ Plan: rows }), 'Station.xlsx');
+    assert.deepEqual(summary(preview.entries), expected);
+  }
+});
+
 test('says which layouts work when a file has no shifts', () => {
   const preview = parseSpreadsheet(
     new TextEncoder().encode('x;y\n1;2\n'),

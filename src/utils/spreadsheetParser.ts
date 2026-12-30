@@ -20,7 +20,12 @@ import {
   STATION_AREAS,
 } from './clientScheduleParser';
 import { addDaysToIsoDate, extractDoctorsFromCell } from './shiftEngine';
-import { readSpreadsheet, SheetCell, SheetTable } from './spreadsheetReader';
+import {
+  readSpreadsheet,
+  SheetCell,
+  SheetTable,
+  WEEKDAY,
+} from './spreadsheetReader';
 
 interface ParsedTable {
   department: DepartmentType;
@@ -174,6 +179,7 @@ function parseList(
 // Cells sit exactly on their column, so a neighbouring column never matches.
 const COLUMN_WIDTH = 200;
 const ROW_HEIGHT = 20;
+const WEEKDAYS = new RegExp(`\\b${WEEKDAY}`, 'gi');
 
 /** Splits stacked names. A line in brackets belongs to the line above it. */
 function splitLines(text: string): string[] {
@@ -186,7 +192,7 @@ function readDay(
   period: { year: number; month: number },
 ): string | null {
   const short = cell.text
-    .replace(/\b(?:Mo|Di|Mi|Do|Fr|Sa|So)[a-zä]*\b\.?,?/gi, '')
+    .replace(WEEKDAYS, '')
     .trim()
     .match(/^(\d{1,2})\.?(?:\s*(\d{1,2})\.)?$/);
   const [day, month, year] = cell.isoDate
@@ -221,6 +227,11 @@ class GridLayout {
       }
     });
     return this.y;
+  }
+
+  /** Moves the next row out of reach of the header, which spans up to 35 units. */
+  endHeader(): void {
+    this.y -= 2 * ROW_HEIGHT;
   }
 
   /** Adds one row per line of the values and repeats the labels in each. */
@@ -345,6 +356,21 @@ function parseDienstGrid(
   };
 }
 
+/** True for the dates of the weeks, false for a name with a note like "(08.07.)". */
+function isDateRow(cells: SheetCell[]): boolean {
+  const filled = cells.filter((cell) => !isBlank(cell.text));
+  return (
+    filled.length > 0 &&
+    filled.every(
+      ({ text }) =>
+        /\d\.\s*\d{1,2}\./.test(text) &&
+        !/[a-zäöüß]/i.test(
+          text.replace(WEEKDAYS, '').replace(/\b(?:vom|von|bis|ab)\b/gi, ''),
+        ),
+    )
+  );
+}
+
 function parseStationGrid(
   rows: SheetCell[][],
   period: { year: number; month: number },
@@ -363,13 +389,17 @@ function parseStationGrid(
   layout.addRow(
     weeks.map((week, c) => week?.[1] ?? (c < firstWeek ? 'Kalenderwoche' : null)),
   );
+  const body = rows.slice(headerIndex + 1);
   if (weeks.some((week) => week?.[2])) {
     layout.addRow(weeks.map((week) => week?.[2]?.replace(/\n/g, ' ') ?? null));
+  } else if (body.length > 0 && isDateRow(body[0].slice(firstWeek))) {
+    layout.addRow(body.shift()!.map(oneLine));
   }
+  layout.endHeader();
 
   const areaOfRow = new Map<number, string>();
   let area: string | undefined;
-  for (const row of rows.slice(headerIndex + 1)) {
+  for (const row of body) {
     const labels = row.slice(0, firstWeek).map(oneLine);
     const ownLabel = [...new Set(labels)]
       .join(' ')
