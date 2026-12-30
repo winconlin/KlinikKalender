@@ -2,7 +2,46 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
-import {defineConfig} from 'vite';
+import {defineConfig, type Plugin} from 'vite';
+
+// The text recognition for photos loads these files at runtime. By default it
+// takes them from a CDN. The browser needs only one of the three core files.
+const OCR_FILES = [
+  'tesseract.js/dist/worker.min.js',
+  'tesseract.js-core/tesseract-core-lstm.wasm.js',
+  'tesseract.js-core/tesseract-core-simd-lstm.wasm.js',
+  'tesseract.js-core/tesseract-core-relaxedsimd-lstm.wasm.js',
+  'tesseract.js-core/LICENSE',
+  '@tesseract.js-data/deu/4.0.0_best_int/deu.traineddata.gz',
+].map((file) => path.resolve(__dirname, 'node_modules', file));
+
+/** Serves the files above from ocr/, in development and in the build. */
+function localOcrFiles(): Plugin {
+  return {
+    name: 'local-ocr-files',
+    configureServer(server) {
+      server.middlewares.use('/ocr', (req, res, next) => {
+        const name = req.url?.replace(/^\/|\?.*$/g, '');
+        const file = OCR_FILES.find((f) => path.basename(f) === name);
+        if (!file) {
+          next();
+          return;
+        }
+        if (file.endsWith('.js')) res.setHeader('Content-Type', 'text/javascript');
+        fs.createReadStream(file).pipe(res);
+      });
+    },
+    generateBundle() {
+      for (const file of OCR_FILES) {
+        this.emitFile({
+          type: 'asset',
+          fileName: `ocr/${path.basename(file)}`,
+          source: fs.readFileSync(file),
+        });
+      }
+    },
+  };
+}
 
 export default defineConfig(() => {
   return {
@@ -10,6 +49,7 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
+      localOcrFiles(),
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.
