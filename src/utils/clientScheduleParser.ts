@@ -1,4 +1,3 @@
-import * as XLSX from 'xlsx';
 import {
   DepartmentType,
   ParsedSchedulePreview,
@@ -22,7 +21,7 @@ export interface PositionedTextItem {
   width?: number;
 }
 
-const ICU_SHIFT_CODES = new Set([
+export const ICU_SHIFT_CODES = new Set([
   'fost',
   'fwest',
   'fs',
@@ -74,7 +73,7 @@ const MONTH_NAME_MAP: Record<string, number> = {
   dez: 12,
 };
 
-function detectMonthAndYear(
+export function detectMonthAndYear(
   fullText: string,
   fileName: string
 ): { year: number; month: number } {
@@ -212,7 +211,7 @@ function detectMonthAndYear(
   };
 }
 
-function detectDepartmentFromText(
+export function detectDepartmentFromText(
   fullText: string,
   hint?: DepartmentType
 ): DepartmentType {
@@ -275,7 +274,7 @@ function findNearestColumn<T>(
 /**
  * Parses Intensivstation positioned PDF items into RawShiftEntry[]
  */
-function parseIntensivPositioned(
+export function parseIntensivPositioned(
   items: PositionedTextItem[],
   year: number,
   month: number
@@ -370,7 +369,7 @@ function parseIntensivPositioned(
 /**
  * Parses Kardiologie DIENSTPLAN MED I positioned PDF items (Hausdienst / Hintergrund / Visite)
  */
-function parseKardDienstPositioned(
+export function parseKardDienstPositioned(
   items: PositionedTextItem[],
   year: number,
   month: number
@@ -444,13 +443,30 @@ function parseKardDienstPositioned(
   return entries;
 }
 
+/** Row labels of the Stationsbesetzung and the area they stand for. */
+export const STATION_AREAS: Array<[RegExp, string]> = [
+  [/station\s*7\s*[-–]\s*1/i, 'Station 7-1'],
+  [/station\s*5\s*[-–]\s*1/i, 'Station 5-1'],
+  [/^hkl$/i, 'HKL'],
+  [/^cpu$/i, 'CPU'],
+  [/tagesklinik/i, 'Tagesklinik/UKG'],
+  [/echokardiographie/i, 'Echokardiographie'],
+  [/oberärzte/i, 'Oberärzte'],
+  [/^epu$/i, 'EPU'],
+  [/dienstärzte/i, 'Dienstärzte'],
+  [/urlaub|zeitausgleich/i, 'Urlaub/ZA'],
+];
+
 /**
- * Parses Kardiologie Stationsbesetzung MED I positioned PDF items (KW columns)
+ * Parses Kardiologie Stationsbesetzung MED I positioned items (KW columns).
+ * `areaOfRow` names the area of a row where it is known, as in a spreadsheet.
+ * Without it, the area follows from the distance to the labels on the page.
  */
-function parseKardStationPositioned(
+export function parseKardStationPositioned(
   items: PositionedTextItem[],
   year: number,
-  month: number
+  month: number,
+  areaOfRow?: Map<number, string>
 ): RawShiftEntry[] {
   const rows = groupItemsIntoRows(items, 5);
 
@@ -529,18 +545,6 @@ function parseKardStationPositioned(
 
   // Map row Y positions to major section labels ("Station 7-1", "CPU", "HKL", etc.)
   const sectionAnchors: Array<{ y: number; area: string }> = [];
-  const areaMatchers: Array<[RegExp, string]> = [
-    [/station\s*7\s*[-–]\s*1/i, 'Station 7-1'],
-    [/station\s*5\s*[-–]\s*1/i, 'Station 5-1'],
-    [/^hkl$/i, 'HKL'],
-    [/^cpu$/i, 'CPU'],
-    [/tagesklinik/i, 'Tagesklinik/UKG'],
-    [/echokardiographie/i, 'Echokardiographie'],
-    [/oberärzte/i, 'Oberärzte'],
-    [/^epu$/i, 'EPU'],
-    [/dienstärzte/i, 'Dienstärzte'],
-    [/urlaub|zeitausgleich/i, 'Urlaub/ZA'],
-  ];
 
   const headerBottomY = dateRow ? dateRow.y - 3 : kwRow.y - 10;
 
@@ -550,7 +554,7 @@ function parseKardStationPositioned(
       .filter((it) => it.x < firstWeekX - colGap * 0.45)
       .map((it) => it.str.trim())
       .join(' ');
-    for (const [regex, canonical] of areaMatchers) {
+    for (const [regex, canonical] of STATION_AREAS) {
       if (regex.test(leftText)) {
         sectionAnchors.push({ y: row.y, area: canonical });
         break;
@@ -700,6 +704,7 @@ function parseKardStationPositioned(
       }
       area = best.area;
     }
+    area = areaOfRow?.get(row.y) ?? area;
 
     // Group right-side items into week columns
     const weekBuckets = new Map<number, string[]>();
@@ -895,87 +900,6 @@ export function parsePlainScheduleText(
 }
 
 /**
- * Browser-side spreadsheet parser (.xlsx, .xls, .csv)
- */
-export function parseSpreadsheetBufferInBrowser(
-  buffer: ArrayBuffer,
-  fileName: string,
-  hintDepartment?: DepartmentType
-): ParsedSchedulePreview {
-  const workbook = XLSX.read(buffer, { type: 'array' });
-  const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(firstSheet, {
-    defval: '',
-  });
-
-  const entries: RawShiftEntry[] = [];
-  let detectedDept: DepartmentType = hintDepartment ?? 'intensiv';
-
-  if (rows.length > 0) {
-    const headers = Object.keys(rows[0]).map((h) => h.trim().toLowerCase());
-    const hasStructured =
-      headers.some((h) => h === 'datum' || h === 'date') &&
-      headers.some((h) => h === 'arzt' || h === 'doctor' || h === 'name') &&
-      headers.some((h) => h === 'dienst' || h === 'code' || h === 'schicht');
-
-    if (hasStructured) {
-      for (const row of rows) {
-        const map = new Map<string, string>();
-        for (const [k, v] of Object.entries(row)) {
-          map.set(k.trim().toLowerCase(), String(v ?? '').trim());
-        }
-        const dateStr = map.get('datum') || map.get('date') || '';
-        const docRaw = map.get('arzt') || map.get('doctor') || map.get('name') || '';
-        const code = map.get('dienst') || map.get('code') || map.get('schicht') || '';
-        const subArea = map.get('bereich') || map.get('subarea') || undefined;
-        const deptRaw = map.get('abteilung') || map.get('department') || '';
-        if (deptRaw && !hintDepartment) {
-          detectedDept = detectDepartmentFromText(deptRaw);
-        }
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr) || !docRaw || !code) continue;
-        for (const doc of extractDoctorsFromCell(docRaw)) {
-          entries.push({
-            date: dateStr,
-            doctorRaw: doc.raw,
-            doctorNormalized: doc.name,
-            code,
-            subArea: [subArea, doc.subNote].filter(Boolean).join(' · ') || undefined,
-          });
-        }
-      }
-    }
-  }
-
-  if (entries.length > 0) {
-    const year = Number(entries[0].date.slice(0, 4));
-    const month = Number(entries[0].date.slice(5, 7));
-    return {
-      department: detectedDept,
-      departmentLabel: DEPARTMENT_LABELS[detectedDept],
-      year,
-      month,
-      monthLabel: `${MONTH_NAMES_DE[month - 1] ?? `Monat ${month}`} ${year}`,
-      fileName,
-      sourceFormat: fileName.toLowerCase().endsWith('.csv') ? 'csv' : 'xlsx',
-      doctors: Array.from(new Set(entries.map((e) => e.doctorNormalized))).sort(
-        (a, b) => a.localeCompare(b, 'de')
-      ),
-      entries,
-      warnings: [],
-    };
-  }
-
-  // Fallback: serialize sheet to plain text and parse via plain schedule text parser
-  const text = XLSX.utils.sheet_to_csv(firstSheet, { FS: ' ' });
-  return parsePlainScheduleText(
-    text,
-    fileName,
-    fileName.toLowerCase().endsWith('.csv') ? 'csv' : 'xlsx',
-    hintDepartment
-  );
-}
-
-/**
  * Full client-side browser parser for GitHub Pages static deployment (ZERO server required!).
  * Supports PDF (pdfjs-dist), JPG/PNG/WEBP (tesseract.js OCR), DOCX (mammoth), XLSX/CSV (xlsx).
  */
@@ -988,8 +912,9 @@ export async function parseFileInBrowser(
   const mime = file.type || '';
 
   if (lower.endsWith('.xlsx') || lower.endsWith('.xls') || lower.endsWith('.csv')) {
+    const { parseSpreadsheet } = await import('./spreadsheetParser');
     const ab = await file.arrayBuffer();
-    return parseSpreadsheetBufferInBrowser(ab, fileName, hintDepartment);
+    return parseSpreadsheet(new Uint8Array(ab), fileName, hintDepartment);
   }
 
   if (lower.endsWith('.docx')) {

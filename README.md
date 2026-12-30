@@ -57,6 +57,8 @@ Mit **KlinikPlan** wandeln Sie Krankenhaus-Dienstpläne (Intensivstation, Kardio
    - Falsche Zeilen können Sie mit dem kleinen Papierkorb-Symbol löschen.
 7. Klicken Sie auf **„Dienstplan speichern“**. Fertig!
 
+> **Excel und CSV:** KlinikPlan liest den Dienstplan im Tabellenaufbau der drei Abteilungen oder eine einfache Liste mit den Spalten *Datum*, *Arzt* und *Dienst* (dazu wahlweise *Abteilung* und *Bereich*). Verwenden Sie pro Monat eine eigene Datei.
+
 > **Tipp:** Sie können mehrere Pläne gleichzeitig laden — z. B. den **Stationsbesetzungsplan** UND den **Dienstplan** desselben Monats. KlinikPlan führt beide automatisch in einem gemeinsamen Kalender zusammen.
 
 ---

@@ -1,6 +1,5 @@
 import { GoogleGenAI, Type } from '@google/genai';
 import mammoth from 'mammoth';
-import * as XLSX from 'xlsx';
 import {
   DepartmentType,
   ParsedSchedulePreview,
@@ -16,6 +15,8 @@ import {
   extractDoctorsFromCell,
   normalizeDoctorName,
 } from '../src/utils/shiftEngine';
+import { parseSpreadsheetList } from '../src/utils/spreadsheetParser';
+import { readSpreadsheet } from '../src/utils/spreadsheetReader';
 
 const MODEL_NAME = 'gemini-4-hydrogen';
 
@@ -156,93 +157,6 @@ function normalizeParsedDepartment(raw: string): DepartmentType {
   return 'intensiv';
 }
 
-/**
- * Fast local deterministic parser for standard CSV/XLSX tables containing
- * columns: Datum, Arzt, Dienst (optional: Abteilung, Bereich).
- * Falls back to Gemini when spreadsheet has a complex visual hospital layout.
- */
-function tryParseStructuredSpreadsheetLocally(
-  buffer: Buffer,
-  fileName: string,
-  sourceFormat: 'xlsx' | 'csv'
-): ParsedSchedulePreview | null {
-  try {
-    const workbook = XLSX.read(buffer, { type: 'buffer' });
-    const firstSheetName = workbook.SheetNames[0];
-    if (!firstSheetName) return null;
-    const sheet = workbook.Sheets[firstSheetName];
-    const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, {
-      defval: '',
-    });
-    if (rows.length === 0) return null;
-
-    const headers = Object.keys(rows[0]).map((h) => h.trim().toLowerCase());
-    const hasDate = headers.some((h) => h === 'datum' || h === 'date');
-    const hasDoctor = headers.some(
-      (h) => h === 'arzt' || h === 'doctor' || h === 'name'
-    );
-    const hasShift = headers.some(
-      (h) => h === 'dienst' || h === 'code' || h === 'schicht'
-    );
-
-    if (!hasDate || !hasDoctor || !hasShift) {
-      return null;
-    }
-
-    const entries: RawShiftEntry[] = [];
-    let detectedDept: DepartmentType = 'intensiv';
-
-    for (const row of rows) {
-      const lookup = new Map<string, string>();
-      for (const [k, v] of Object.entries(row)) {
-        lookup.set(k.trim().toLowerCase(), String(v ?? '').trim());
-      }
-      const dateStr = lookup.get('datum') || lookup.get('date') || '';
-      const doctorRaw =
-        lookup.get('arzt') || lookup.get('doctor') || lookup.get('name') || '';
-      const code =
-        lookup.get('dienst') || lookup.get('code') || lookup.get('schicht') || '';
-      const subArea = lookup.get('bereich') || lookup.get('subarea') || undefined;
-      const deptVal = lookup.get('abteilung') || lookup.get('department') || '';
-      if (deptVal) detectedDept = normalizeParsedDepartment(deptVal);
-
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr) || !doctorRaw || !code) continue;
-      for (const doc of extractDoctorsFromCell(doctorRaw)) {
-        entries.push({
-          date: dateStr,
-          doctorRaw: doc.raw,
-          doctorNormalized: doc.name,
-          code,
-          subArea: [subArea, doc.subNote].filter(Boolean).join(' · ') || undefined,
-        });
-      }
-    }
-
-    if (entries.length === 0) return null;
-    const firstDate = entries[0].date;
-    const year = Number(firstDate.slice(0, 4));
-    const month = Number(firstDate.slice(5, 7));
-    const doctors = Array.from(
-      new Set(entries.map((e) => e.doctorNormalized))
-    ).sort((a, b) => a.localeCompare(b, 'de'));
-
-    return {
-      department: detectedDept,
-      departmentLabel: DEPARTMENT_LABELS[detectedDept],
-      year,
-      month,
-      monthLabel: `${MONTH_NAMES_DE[month - 1] ?? `Monat ${month}`} ${year}`,
-      fileName,
-      sourceFormat,
-      doctors,
-      entries,
-      warnings: [],
-    };
-  } catch {
-    return null;
-  }
-}
-
 export async function parseUploadedSchedule(
   buffer: Buffer,
   fileName: string,
@@ -251,20 +165,10 @@ export async function parseUploadedSchedule(
 ): Promise<ParsedSchedulePreview> {
   const sourceFormat = detectSourceFormat(fileName, mimeType);
 
-  // Fast deterministic path for clean structured CSV/Excel files
+  // Lists with one row per shift need no AI. Grid layouts go to Gemini.
   if (sourceFormat === 'csv' || sourceFormat === 'xlsx') {
-    const localParsed = tryParseStructuredSpreadsheetLocally(
-      buffer,
-      fileName,
-      sourceFormat
-    );
-    if (localParsed) {
-      if (hintDepartment) {
-        localParsed.department = hintDepartment;
-        localParsed.departmentLabel = DEPARTMENT_LABELS[hintDepartment];
-      }
-      return localParsed;
-    }
+    const list = parseSpreadsheetList(buffer, fileName, hintDepartment);
+    if (list) return list;
   }
 
   const ai = getGeminiClient();
@@ -308,11 +212,17 @@ export async function parseUploadedSchedule(
     });
   } else {
     // Complex hospital Excel/CSV grid -> serialize sheets to TSV for Gemini
-    const workbook = XLSX.read(buffer, { type: 'buffer' });
-    const sheetTexts = workbook.SheetNames.map((name) => {
-      const csv = XLSX.utils.sheet_to_csv(workbook.Sheets[name], { FS: '\t' });
-      return `--- Tabellenblatt: ${name} ---\n${csv}`;
-    }).join('\n\n');
+    const tables = readSpreadsheet(buffer, fileName).filter(
+      ({ rows }) => rows.length > 0
+    );
+    const sheetTexts = tables
+      .map(({ name, rows }) => {
+        const lines = rows.map((row) =>
+          row.map((cell) => cell.text.replace(/\n/g, ' ')).join('\t')
+        );
+        return `--- Tabellenblatt: ${name} ---\n${lines.join('\n')}`;
+      })
+      .join('\n\n');
 
     if (!sheetTexts.trim()) {
       throw new Error('Die Excel-/CSV-Datei enthält keine lesbaren Zellen.');
