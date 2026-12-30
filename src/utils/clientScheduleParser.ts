@@ -233,7 +233,7 @@ export function detectDepartmentFromText(
   return 'intensiv';
 }
 
-function groupItemsIntoRows(
+export function groupItemsIntoRows(
   items: PositionedTextItem[],
   yTolerance = 4.5
 ): Array<{ y: number; items: PositionedTextItem[] }> {
@@ -800,7 +800,7 @@ export function parsePositionedPdfItems(
 }
 
 /**
- * Pure parser for plain text (from Word .docx or Tesseract.js JPG/PNG OCR).
+ * Pure parser for plain text (from Word .docx or a photographed list).
  */
 export function parsePlainScheduleText(
   text: string,
@@ -958,19 +958,8 @@ export async function parseFileInBrowser(
 
   // Image files (JPG / PNG / WEBP) -> run German OCR directly in browser via Tesseract.js
   if (mime.startsWith('image/') || /\.(jpe?g|png|webp|bmp)$/.test(lower)) {
-    const { createWorker, OEM } = await import('tesseract.js');
-    // Without these paths the files would come from a CDN, see vite.config.ts.
-    const worker = await createWorker('deu', OEM.LSTM_ONLY, {
-      workerPath: 'ocr/worker.min.js',
-      corePath: 'ocr',
-      langPath: 'ocr',
-    });
-    try {
-      const { data } = await worker.recognize(file);
-      return parsePlainScheduleText(data.text, fileName, 'image', hintDepartment);
-    } finally {
-      await worker.terminate();
-    }
+    const { readPhoto } = await import('./photoParser');
+    return readPhoto(file, fileName, hintDepartment);
   }
 
   throw new Error(
